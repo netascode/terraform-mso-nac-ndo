@@ -292,6 +292,238 @@ resource "mso_tenant_policies_route_map_policy_multicast" "tenant_policies_route
 }
 
 locals {
+  match_rules = flatten([
+    for template in local.tenant_templates : [
+      for policy in try(template.match_rules, []) : {
+        name          = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.match_rules.name_suffix}"
+        template_name = template.name
+        description   = try(policy.description, null)
+        prefixes = [for prefix in try(policy.prefixes, []) : {
+          prefix      = prefix.ip
+          description = try(prefix.description, null)
+          aggregate   = try(prefix.aggregate, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.aggregate)
+          # NDO rejects from/to prefix lengths when aggregate is false, APIC ignores them
+          from_prefix = try(prefix.aggregate, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.aggregate) ? try(prefix.from_length, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.from_length) : 0
+          to_prefix   = try(prefix.aggregate, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.aggregate) ? try(prefix.to_length, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.to_length) : 0
+        }]
+        community_terms = [for term in try(policy.community_terms, []) : {
+          name        = "${term.name}${local.defaults.ndo.tenant_templates.tenant_policies.match_rules.community_terms.name_suffix}"
+          description = try(term.description, null)
+          factors = [for factor in try(term.factors, []) : {
+            community   = factor.community
+            scope       = try(factor.scope, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.community_terms.factors.scope)
+            description = try(factor.description, null)
+          }]
+        }]
+      }
+    ]
+  ])
+}
+
+resource "mso_tenant_policies_match_rule_policy" "tenant_policies_match_rule_policy" {
+  for_each    = { for policy in local.match_rules : policy.name => policy }
+  template_id = mso_template.tenant_template[each.value.template_name].id
+  name        = each.value.name
+  description = each.value.description
+
+  dynamic "match_prefix" {
+    for_each = each.value.prefixes
+    content {
+      prefix      = match_prefix.value.prefix
+      description = match_prefix.value.description
+      aggregate   = match_prefix.value.aggregate
+      from_prefix = match_prefix.value.from_prefix
+      to_prefix   = match_prefix.value.to_prefix
+    }
+  }
+
+  dynamic "match_community_term" {
+    for_each = each.value.community_terms
+    content {
+      name        = match_community_term.value.name
+      description = match_community_term.value.description
+      dynamic "match_community_factor" {
+        for_each = match_community_term.value.factors
+        content {
+          community   = match_community_factor.value.community
+          scope       = match_community_factor.value.scope
+          description = match_community_factor.value.description
+        }
+      }
+    }
+  }
+}
+
+locals {
+  set_rules = flatten([
+    for template in local.tenant_templates : [
+      for policy in try(template.set_rules, []) : {
+        name                   = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.set_rules.name_suffix}"
+        template_name          = template.name
+        description            = try(policy.description, null)
+        community              = try(policy.community, null)
+        community_mode         = try(policy.community_mode, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.community_mode)
+        additional_communities = [for community in try(policy.additional_communities, []) : community.community]
+        tag                    = try(policy.tag, null)
+        weight                 = try(policy.weight, null)
+        preference             = try(policy.preference, null)
+        metric                 = try(policy.metric, null)
+        metric_type            = try(policy.metric_type, null)
+        next_hop               = try(policy.next_hop, null)
+        # NDO and APIC require next hop propagation when multipath is enabled
+        next_hop_propagation = try(policy.next_hop_propagation, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.next_hop_propagation) || try(policy.multipath, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.multipath)
+        multipath            = try(policy.multipath, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.multipath)
+        dampening = try(policy.dampening, null) == null ? null : {
+          half_life         = try(policy.dampening.half_life, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.dampening.half_life)
+          reuse_limit       = try(policy.dampening.reuse_limit, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.dampening.reuse_limit)
+          suppress_limit    = try(policy.dampening.suppress_limit, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.dampening.suppress_limit)
+          max_suppress_time = try(policy.dampening.max_suppress_time, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.dampening.max_suppress_time)
+        }
+        # Keyed by criteria: each criteria can appear only once per set rule (same as APIC)
+        set_as_paths = { for as_path in try(policy.set_as_paths, []) : try(as_path.criteria, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.set_as_paths.criteria) => {
+          count = try(as_path.count, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.set_as_paths.count)
+          asns = [for asn in try(as_path.asns, []) : {
+            asn   = asn.number
+            order = try(asn.order, local.defaults.ndo.tenant_templates.tenant_policies.set_rules.set_as_paths.asns.order)
+          }]
+        } }
+      }
+    ]
+  ])
+}
+
+resource "mso_tenant_policies_set_rule_policy" "tenant_policies_set_rule_policy" {
+  for_each                 = { for policy in local.set_rules : policy.name => policy }
+  template_id              = mso_template.tenant_template[each.value.template_name].id
+  name                     = each.value.name
+  description              = each.value.description
+  set_metric               = each.value.metric
+  set_metric_type          = each.value.metric_type
+  set_next_hop             = each.value.next_hop
+  set_next_hop_propagate   = each.value.next_hop_propagation
+  set_multi_path           = each.value.multipath
+  set_additional_community = length(each.value.additional_communities) > 0 ? each.value.additional_communities : null
+
+  dynamic "set_route_tag" {
+    for_each = each.value.tag != null ? [each.value.tag] : []
+    content {
+      value = set_route_tag.value
+    }
+  }
+
+  dynamic "set_weight" {
+    for_each = each.value.weight != null ? [each.value.weight] : []
+    content {
+      value = set_weight.value
+    }
+  }
+
+  dynamic "set_preference" {
+    for_each = each.value.preference != null ? [each.value.preference] : []
+    content {
+      value = set_preference.value
+    }
+  }
+
+  dynamic "set_community" {
+    for_each = each.value.community != null ? [1] : []
+    content {
+      community = each.value.community
+      criteria  = each.value.community_mode
+    }
+  }
+
+  dynamic "set_dampening" {
+    for_each = each.value.dampening != null ? [each.value.dampening] : []
+    content {
+      half_life         = set_dampening.value.half_life
+      reuse_limit       = set_dampening.value.reuse_limit
+      suppress_limit    = set_dampening.value.suppress_limit
+      max_suppress_time = set_dampening.value.max_suppress_time
+    }
+  }
+
+  dynamic "set_as_path" {
+    for_each = length(each.value.set_as_paths) > 0 ? [each.value.set_as_paths] : []
+    content {
+      dynamic "prepend" {
+        for_each = contains(keys(set_as_path.value), "prepend") ? [set_as_path.value["prepend"]] : []
+        content {
+          dynamic "path_asn" {
+            for_each = prepend.value.asns
+            content {
+              asn   = path_asn.value.asn
+              order = path_asn.value.order
+            }
+          }
+        }
+      }
+      dynamic "prepend_last_as" {
+        for_each = contains(keys(set_as_path.value), "prepend-last-as") ? [set_as_path.value["prepend-last-as"]] : []
+        content {
+          asn_count = prepend_last_as.value.count
+        }
+      }
+    }
+  }
+}
+
+locals {
+  route_control_match_type_map = {
+    "combinable" = "prefix_and_routing_policy"
+    "global"     = "routing_policy_only"
+  }
+  route_control_route_maps = flatten([
+    for template in local.tenant_templates : [
+      for policy in try(template.route_control_route_maps, []) : {
+        name          = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.name_suffix}"
+        template_name = template.name
+        description   = try(policy.description, null)
+        match_type    = local.route_control_match_type_map[try(policy.type, local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.type)]
+      }
+    ]
+  ])
+  route_control_route_map_contexts = flatten([
+    for template in local.tenant_templates : [
+      for policy in try(template.route_control_route_maps, []) : [
+        for context in try(policy.contexts, []) : {
+          key            = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.name_suffix}/${context.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.contexts.name_suffix}"
+          route_map_name = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.name_suffix}"
+          name           = "${context.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.contexts.name_suffix}"
+          description    = try(context.description, null)
+          order          = try(context.order, local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.contexts.order)
+          action         = try(context.action, local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.contexts.action)
+          set_rule_name  = try("${context.set_rule}${local.defaults.ndo.tenant_templates.tenant_policies.set_rules.name_suffix}", null)
+          match_rule_names = [
+            for match_rule in try(context.match_rules, []) : "${match_rule}${local.defaults.ndo.tenant_templates.tenant_policies.match_rules.name_suffix}"
+          ]
+        }
+      ]
+    ]
+  ])
+}
+
+resource "mso_tenant_policies_route_map_policy_route_control" "tenant_policies_route_map_policy_route_control" {
+  for_each    = { for policy in local.route_control_route_maps : policy.name => policy }
+  template_id = mso_template.tenant_template[each.value.template_name].id
+  name        = each.value.name
+  description = each.value.description
+  match_type  = each.value.match_type
+}
+
+resource "mso_tenant_policies_route_map_policy_route_control_context" "tenant_policies_route_map_policy_route_control_context" {
+  for_each              = { for context in local.route_control_route_map_contexts : context.key => context }
+  template_id           = mso_tenant_policies_route_map_policy_route_control.tenant_policies_route_map_policy_route_control[each.value.route_map_name].template_id
+  route_map_policy_uuid = mso_tenant_policies_route_map_policy_route_control.tenant_policies_route_map_policy_route_control[each.value.route_map_name].uuid
+  name                  = each.value.name
+  description           = each.value.description
+  order                 = each.value.order
+  action                = each.value.action
+  set_rule_uuid         = each.value.set_rule_name != null ? mso_tenant_policies_set_rule_policy.tenant_policies_set_rule_policy[each.value.set_rule_name].uuid : null
+  match_rule_uuids      = [for match_rule_name in each.value.match_rule_names : mso_tenant_policies_match_rule_policy.tenant_policies_match_rule_policy[match_rule_name].uuid]
+}
+
+locals {
   bgp_peer_prefix_policies = flatten([
     for template in local.tenant_templates : [
       for policy in try(template.bgp_peer_prefix_policies, []) : {

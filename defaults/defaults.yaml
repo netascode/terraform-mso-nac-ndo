@@ -245,6 +245,38 @@ defaults:
           entries:
             rp_ip: 0.0.0.0
             action: permit
+        match_rules:
+          name_suffix: ""
+          prefixes:
+            aggregate: false
+            from_length: 0
+            to_length: 0
+          community_terms:
+            name_suffix: ""
+            factors:
+              scope: transitive
+        set_rules:
+          name_suffix: ""
+          community_mode: append
+          next_hop_propagation: false
+          multipath: false
+          dampening:
+            half_life: 15
+            reuse_limit: 750
+            suppress_limit: 2000
+            max_suppress_time: 60
+          set_as_paths:
+            criteria: prepend
+            count: 1
+            asns:
+              order: 0
+        route_control_route_maps:
+          name_suffix: ""
+          type: global
+          contexts:
+            name_suffix: ""
+            order: 0
+            action: permit
         bgp_peer_prefix_policies:
           name_suffix: ""
           action: reject
