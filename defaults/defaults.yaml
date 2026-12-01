@@ -306,11 +306,10 @@ defaults:
         netflow_exporters:
           name_suffix: ""
           sites:
-            source_type: custom-src-ip
-            source_ip: 0.0.0.0/0
+            source_type: inband-mgmt-ip
             dscp: CS2
-#        netflow_monitors:
-#          name_suffix: ""
+        netflow_monitors:
+          name_suffix: ""
         igmp_interface_policies:
           name_suffix: ""
           version3_asm: false

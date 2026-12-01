@@ -121,6 +121,7 @@ resource "mso_schema_template_deploy_ndo" "tenant_template" {
     mso_tenant_policies_netflow_record.tenant_policies_netflow_record,
     mso_tenant_policies_netflow_exporter.tenant_policies_netflow_exporter,
     mso_tenant_policies_netflow_exporter_site.tenant_policies_netflow_exporter_site,
+    mso_tenant_policies_netflow_monitor.tenant_policies_netflow_monitor,
     mso_tenant_policies_igmp_interface_policy.tenant_policies_igmp_interface_policy,
     mso_tenant_policies_endpoint_mac_tag_policy.tenant_policies_endpoint_mac_tag_policy,
   ]

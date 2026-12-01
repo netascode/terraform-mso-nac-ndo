@@ -606,7 +606,7 @@ locals {
             destination_ip          = site.destination_ip
             destination_port        = tostring(site.destination_port)
             source_type             = local.netflow_exporter_source_type_map[try(site.source_type, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.source_type)]
-            source_ip               = try(site.source_type, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.source_type) == "custom-src-ip" ? try(site.source_ip, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.source_ip) : null
+            source_ip               = try(site.source_type, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.source_type) == "custom-src-ip" ? try(site.source_ip, null) : null
             dscp                    = lookup(local.netflow_exporter_dscp_map, try(site.dscp, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.dscp), lower(try(site.dscp, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.dscp)))
             epg_type                = try(site.epg_type, null)
             tenant                  = try(site.tenant, template.tenant)
@@ -659,9 +659,13 @@ resource "mso_tenant_policies_netflow_exporter_site" "tenant_policies_netflow_ex
       vrf_name          = each.value.vrf
     }
   }
-}
 
-/* NetFlow Monitors are disabled until #1164.
+  depends_on = [
+    mso_schema_template_anp_epg.schema_template_anp_epg,
+    mso_schema_template_external_epg.schema_template_external_epg,
+    mso_tenant_policies_netflow_monitor.tenant_policies_netflow_monitor,
+  ]
+}
 
 locals {
   netflow_monitors = flatten([
@@ -670,8 +674,8 @@ locals {
         name                  = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_monitors.name_suffix}"
         template_name         = template.name
         description           = try(policy.description, null)
-        netflow_record_name   = try("${policy.netflow_record}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_records.name_suffix}", null)
-        netflow_exporter_keys = [for exporter in try(policy.netflow_exporters, []) : "${exporter}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.name_suffix}"]
+        netflow_record_name   = try("${policy.flow_record}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_records.name_suffix}", null)
+        netflow_exporter_keys = [for exporter in try(policy.flow_exporters, []) : "${exporter}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.name_suffix}"]
       }
     ]
   ])
@@ -690,7 +694,6 @@ resource "mso_tenant_policies_netflow_monitor" "tenant_policies_netflow_monitor"
     mso_tenant_policies_netflow_exporter.tenant_policies_netflow_exporter,
   ]
 }
-*/
 
 locals {
   igmp_interface_policies = flatten([
