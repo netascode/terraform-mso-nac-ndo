@@ -879,6 +879,7 @@ locals {
             schema_id                = mso_schema.schema[schema.name].id
             template_name            = template.name
             bd_name                  = "${bd.name}${local.defaults.ndo.schemas.templates.bridge_domains.name_suffix}"
+            dhcp_relay_policy        = pol.dhcp_relay_policy
             relay_policy_name        = "${pol.dhcp_relay_policy}${local.defaults.ndo.tenant_templates.tenant_policies.dhcp_relay_policies.name_suffix}"
             tenant_policies_template = pol.tenant_policies_template
             relay_policy_key         = "${pol.tenant_policies_template}/${pol.dhcp_relay_policy}${local.defaults.ndo.tenant_templates.tenant_policies.dhcp_relay_policies.name_suffix}"
@@ -922,7 +923,7 @@ resource "mso_schema_template_bd_dhcp_policy" "schema_template_bd_dhcp_policy" {
   schema_id               = each.value.schema_id
   template_name           = each.value.template_name
   bd_name                 = each.value.bd_name
-  uuid                    = contains(local.managed_tenant_policy_templates, each.value.tenant_policies_template) ? mso_tenant_policies_dhcp_relay_policy.tenant_policies_dhcp_relay_policy[each.value.relay_policy_name].uuid : data.mso_tenant_policies_dhcp_relay_policy.dhcp_relay_policy[each.value.relay_policy_key].uuid
+  uuid                    = contains(local.managed_tenant_policy_templates, each.value.tenant_policies_template) ? mso_tenant_policies_dhcp_relay_policy.tenant_policies_dhcp_relay_policy[each.value.dhcp_relay_policy].uuid : data.mso_tenant_policies_dhcp_relay_policy.dhcp_relay_policy[each.value.relay_policy_key].uuid
   dhcp_option_policy_uuid = each.value.option_policy_name == null ? null : (contains(local.managed_tenant_policy_templates, each.value.tenant_policies_template) ? mso_tenant_policies_dhcp_option_policy.tenant_policies_dhcp_option_policy[each.value.option_policy_name].uuid : data.mso_tenant_policies_dhcp_option_policy.dhcp_option_policy[each.value.option_policy_key].uuid)
 
   depends_on = [
