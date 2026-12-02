@@ -864,7 +864,73 @@ resource "mso_schema_template_bd" "schema_template_bd" {
   multi_destination_flooding      = each.value.multi_destination_flooding
   unknown_multicast_flooding      = each.value.unknown_multicast_flooding
   ep_move_detection_mode          = each.value.ep_move_detection_mode
-  depends_on                      = [mso_schema_template_vrf.schema_template_vrf]
+  depends_on = [
+    mso_schema_template_vrf.schema_template_vrf
+  ]
+}
+
+locals {
+  bridge_domains_dhcp_policies = flatten([
+    for schema in local.schemas : [
+      for template in try(schema.templates, []) : [
+        for bd in try(template.bridge_domains, []) : [
+          for pol in try(bd.dhcp_policies, []) : {
+            key                      = "${schema.name}/${template.name}/${bd.name}/${pol.dhcp_relay_policy}"
+            schema_id                = mso_schema.schema[schema.name].id
+            template_name            = template.name
+            bd_name                  = "${bd.name}${local.defaults.ndo.schemas.templates.bridge_domains.name_suffix}"
+            dhcp_relay_policy        = pol.dhcp_relay_policy
+            relay_policy_name        = "${pol.dhcp_relay_policy}${local.defaults.ndo.tenant_templates.tenant_policies.dhcp_relay_policies.name_suffix}"
+            tenant_policies_template = pol.tenant_policies_template
+            relay_policy_key         = "${pol.tenant_policies_template}/${pol.dhcp_relay_policy}${local.defaults.ndo.tenant_templates.tenant_policies.dhcp_relay_policies.name_suffix}"
+            option_policy_name       = try("${pol.dhcp_option_policy}${local.defaults.ndo.tenant_templates.tenant_policies.dhcp_option_policies.name_suffix}", null)
+            option_policy_key        = try("${pol.tenant_policies_template}/${pol.dhcp_option_policy}${local.defaults.ndo.tenant_templates.tenant_policies.dhcp_option_policies.name_suffix}", null)
+          }
+        ]
+      ]
+    ]
+  ])
+  dhcp_relay_policy_lookups = distinct([
+    for pol in local.bridge_domains_dhcp_policies : {
+      key           = pol.relay_policy_key
+      template_name = pol.tenant_policies_template
+      name          = pol.relay_policy_name
+    } if !contains(local.managed_tenant_policy_templates, pol.tenant_policies_template)
+  ])
+  dhcp_option_policy_lookups = distinct([
+    for pol in local.bridge_domains_dhcp_policies : {
+      key           = pol.option_policy_key
+      template_name = pol.tenant_policies_template
+      name          = pol.option_policy_name
+    } if pol.option_policy_name != null && !contains(local.managed_tenant_policy_templates, pol.tenant_policies_template)
+  ])
+}
+
+data "mso_tenant_policies_dhcp_relay_policy" "dhcp_relay_policy" {
+  for_each    = { for pol in local.dhcp_relay_policy_lookups : pol.key => pol if(!var.manage_tenant_templates || (var.manage_tenant_templates && !contains(local.managed_tenant_policy_templates, pol.template_name))) }
+  template_id = local.template_ids[each.value.template_name].id
+  name        = each.value.name
+}
+
+data "mso_tenant_policies_dhcp_option_policy" "dhcp_option_policy" {
+  for_each    = { for pol in local.dhcp_option_policy_lookups : pol.key => pol if(!var.manage_tenant_templates || (var.manage_tenant_templates && !contains(local.managed_tenant_policy_templates, pol.template_name))) }
+  template_id = local.template_ids[each.value.template_name].id
+  name        = each.value.name
+}
+
+resource "mso_schema_template_bd_dhcp_policy" "schema_template_bd_dhcp_policy" {
+  for_each                = { for pol in local.bridge_domains_dhcp_policies : pol.key => pol }
+  schema_id               = each.value.schema_id
+  template_name           = each.value.template_name
+  bd_name                 = each.value.bd_name
+  uuid                    = contains(local.managed_tenant_policy_templates, each.value.tenant_policies_template) ? mso_tenant_policies_dhcp_relay_policy.tenant_policies_dhcp_relay_policy[each.value.dhcp_relay_policy].uuid : data.mso_tenant_policies_dhcp_relay_policy.dhcp_relay_policy[each.value.relay_policy_key].uuid
+  dhcp_option_policy_uuid = each.value.option_policy_name == null ? null : (contains(local.managed_tenant_policy_templates, each.value.tenant_policies_template) ? mso_tenant_policies_dhcp_option_policy.tenant_policies_dhcp_option_policy[each.value.option_policy_name].uuid : data.mso_tenant_policies_dhcp_option_policy.dhcp_option_policy[each.value.option_policy_key].uuid)
+
+  depends_on = [
+    mso_schema_template_bd.schema_template_bd,
+    mso_tenant_policies_dhcp_relay_policy.tenant_policies_dhcp_relay_policy,
+    mso_tenant_policies_dhcp_option_policy.tenant_policies_dhcp_option_policy,
+  ]
 }
 
 locals {
