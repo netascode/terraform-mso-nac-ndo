@@ -911,16 +911,17 @@ locals {
       for template in try(schema.templates, []) : [
         for bd in try(template.bridge_domains, []) : [
           for subnet in try(bd.subnets, []) : {
-            key                = "${schema.name}/${template.name}/${bd.name}/${subnet.ip}"
-            schema_id          = mso_schema.schema[schema.name].id
-            template_name      = template.name
-            bd_name            = "${bd.name}${local.defaults.ndo.schemas.templates.bridge_domains.name_suffix}"
-            ip                 = subnet.ip
-            scope              = try(subnet.scope, local.defaults.ndo.schemas.templates.bridge_domains.subnets.scope)
-            shared             = try(subnet.shared, local.defaults.ndo.schemas.templates.bridge_domains.subnets.shared)
-            no_default_gateway = try(subnet.no_default_gateway, local.defaults.ndo.schemas.templates.bridge_domains.subnets.no_default_gateway)
-            querier            = try(subnet.querier, local.defaults.ndo.schemas.templates.bridge_domains.subnets.querier)
-            primary            = try(subnet.primary, local.defaults.ndo.schemas.templates.bridge_domains.subnets.primary)
+            key                   = "${schema.name}/${template.name}/${bd.name}/${subnet.ip}"
+            schema_id             = mso_schema.schema[schema.name].id
+            template_name         = template.name
+            bd_name               = "${bd.name}${local.defaults.ndo.schemas.templates.bridge_domains.name_suffix}"
+            ip                    = subnet.ip
+            scope                 = try(subnet.scope, local.defaults.ndo.schemas.templates.bridge_domains.subnets.scope)
+            shared                = try(subnet.shared, local.defaults.ndo.schemas.templates.bridge_domains.subnets.shared)
+            no_default_gateway    = try(subnet.no_default_gateway, local.defaults.ndo.schemas.templates.bridge_domains.subnets.no_default_gateway)
+            ip_dataplane_learning = try(subnet.ip_dataplane_learning, null) == null ? null : (subnet.ip_dataplane_learning ? "enabled" : "disabled")
+            querier               = try(subnet.querier, local.defaults.ndo.schemas.templates.bridge_domains.subnets.querier)
+            primary               = try(subnet.primary, local.defaults.ndo.schemas.templates.bridge_domains.subnets.primary)
           }
         ]
       ]
@@ -929,16 +930,17 @@ locals {
 }
 
 resource "mso_schema_template_bd_subnet" "schema_template_bd_subnet" {
-  for_each           = { for subnet in local.bridge_domains_subnets : subnet.key => subnet }
-  schema_id          = each.value.schema_id
-  template_name      = each.value.template_name
-  bd_name            = each.value.bd_name
-  ip                 = each.value.ip
-  scope              = each.value.scope
-  shared             = each.value.shared
-  no_default_gateway = each.value.no_default_gateway
-  querier            = each.value.querier
-  primary            = each.value.primary
+  for_each               = { for subnet in local.bridge_domains_subnets : subnet.key => subnet }
+  schema_id              = each.value.schema_id
+  template_name          = each.value.template_name
+  bd_name                = each.value.bd_name
+  ip                     = each.value.ip
+  scope                  = each.value.scope
+  shared                 = each.value.shared
+  no_default_gateway     = each.value.no_default_gateway
+  ip_data_plane_learning = each.value.ip_dataplane_learning
+  querier                = each.value.querier
+  primary                = each.value.primary
 
   depends_on = [mso_schema_template_bd.schema_template_bd]
 }
@@ -950,17 +952,18 @@ locals {
         for bd in try(template.bridge_domains, []) : [
           for site in try(bd.sites, []) : [
             for subnet in try(site.subnets, []) : {
-              key                = "${schema.name}/${template.name}/${bd.name}/${site.name}/${subnet.ip}"
-              schema_id          = mso_schema.schema[schema.name].id
-              template_name      = template.name
-              bd_name            = "${bd.name}${local.defaults.ndo.schemas.templates.bridge_domains.name_suffix}"
-              site_id            = var.manage_sites && !local.nd_managed ? mso_site.site[site.name].id : data.mso_site.template_site[site.name].id
-              ip                 = subnet.ip
-              scope              = try(subnet.scope, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.scope)
-              shared             = try(subnet.shared, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.shared)
-              no_default_gateway = try(subnet.no_default_gateway, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.no_default_gateway)
-              querier            = try(subnet.querier, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.querier)
-              primary            = try(subnet.primary, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.primary)
+              key                   = "${schema.name}/${template.name}/${bd.name}/${site.name}/${subnet.ip}"
+              schema_id             = mso_schema.schema[schema.name].id
+              template_name         = template.name
+              bd_name               = "${bd.name}${local.defaults.ndo.schemas.templates.bridge_domains.name_suffix}"
+              site_id               = var.manage_sites && !local.nd_managed ? mso_site.site[site.name].id : data.mso_site.template_site[site.name].id
+              ip                    = subnet.ip
+              scope                 = try(subnet.scope, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.scope)
+              shared                = try(subnet.shared, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.shared)
+              no_default_gateway    = try(subnet.no_default_gateway, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.no_default_gateway)
+              ip_dataplane_learning = try(subnet.ip_dataplane_learning, null) == null ? null : (subnet.ip_dataplane_learning ? "enabled" : "disabled")
+              querier               = try(subnet.querier, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.querier)
+              primary               = try(subnet.primary, local.defaults.ndo.schemas.templates.bridge_domains.sites.subnets.primary)
             }
           ]
         ]
@@ -970,17 +973,18 @@ locals {
 }
 
 resource "mso_schema_site_bd_subnet" "schema_site_bd_subnet" {
-  for_each           = { for subnet in local.bridge_domains_sites_subnets : subnet.key => subnet }
-  schema_id          = each.value.schema_id
-  template_name      = each.value.template_name
-  site_id            = each.value.site_id
-  bd_name            = each.value.bd_name
-  ip                 = each.value.ip
-  scope              = each.value.scope
-  shared             = each.value.shared
-  no_default_gateway = each.value.no_default_gateway
-  querier            = each.value.querier
-  primary            = each.value.primary
+  for_each               = { for subnet in local.bridge_domains_sites_subnets : subnet.key => subnet }
+  schema_id              = each.value.schema_id
+  template_name          = each.value.template_name
+  site_id                = each.value.site_id
+  bd_name                = each.value.bd_name
+  ip                     = each.value.ip
+  scope                  = each.value.scope
+  shared                 = each.value.shared
+  no_default_gateway     = each.value.no_default_gateway
+  ip_data_plane_learning = each.value.ip_dataplane_learning
+  querier                = each.value.querier
+  primary                = each.value.primary
 
   depends_on = [mso_schema_site_bd.schema_site_bd]
 }
@@ -1240,16 +1244,17 @@ locals {
         for ap in try(template.application_profiles, []) : [
           for epg in try(ap.endpoint_groups, []) : [
             for subnet in try(epg.subnets, []) : {
-              key                = "${schema.name}/${template.name}/${ap.name}/${epg.name}/${subnet.ip}"
-              schema_id          = mso_schema.schema[schema.name].id
-              template           = template.name
-              anp_name           = "${ap.name}${local.defaults.ndo.schemas.templates.application_profiles.name_suffix}"
-              epg_name           = "${epg.name}${local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.name_suffix}"
-              ip                 = subnet.ip
-              scope              = try(subnet.scope, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.subnets.scope)
-              shared             = try(subnet.shared, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.subnets.shared)
-              no_default_gateway = try(subnet.no_default_gateway, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.subnets.no_default_gateway)
-              primary            = try(subnet.primary, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.subnets.primary)
+              key                   = "${schema.name}/${template.name}/${ap.name}/${epg.name}/${subnet.ip}"
+              schema_id             = mso_schema.schema[schema.name].id
+              template              = template.name
+              anp_name              = "${ap.name}${local.defaults.ndo.schemas.templates.application_profiles.name_suffix}"
+              epg_name              = "${epg.name}${local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.name_suffix}"
+              ip                    = subnet.ip
+              scope                 = try(subnet.scope, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.subnets.scope)
+              shared                = try(subnet.shared, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.subnets.shared)
+              no_default_gateway    = try(subnet.no_default_gateway, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.subnets.no_default_gateway)
+              ip_dataplane_learning = try(subnet.ip_dataplane_learning, null) == null ? null : (subnet.ip_dataplane_learning ? "enabled" : "disabled")
+              primary               = try(subnet.primary, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.subnets.primary)
             }
           ]
         ]
@@ -1259,16 +1264,17 @@ locals {
 }
 
 resource "mso_schema_template_anp_epg_subnet" "schema_template_anp_epg_subnet" {
-  for_each           = { for subnet in local.endpoint_groups_subnets : subnet.key => subnet }
-  schema_id          = each.value.schema_id
-  template           = each.value.template
-  anp_name           = each.value.anp_name
-  epg_name           = each.value.epg_name
-  ip                 = each.value.ip
-  scope              = each.value.scope
-  shared             = each.value.shared
-  no_default_gateway = each.value.no_default_gateway
-  primary            = each.value.primary
+  for_each               = { for subnet in local.endpoint_groups_subnets : subnet.key => subnet }
+  schema_id              = each.value.schema_id
+  template               = each.value.template
+  anp_name               = each.value.anp_name
+  epg_name               = each.value.epg_name
+  ip                     = each.value.ip
+  scope                  = each.value.scope
+  shared                 = each.value.shared
+  no_default_gateway     = each.value.no_default_gateway
+  ip_data_plane_learning = each.value.ip_dataplane_learning
+  primary                = each.value.primary
 
   depends_on = [
     mso_schema_template_anp_epg.schema_template_anp_epg,
@@ -1283,18 +1289,19 @@ locals {
           for epg in try(ap.endpoint_groups, []) : [
             for site in try(epg.sites, []) : [
               for subnet in try(site.subnets, []) : {
-                key                = "${schema.name}/${template.name}/${ap.name}/${epg.name}/${site.name}/${subnet.ip}"
-                schema_id          = mso_schema.schema[schema.name].id
-                site_id            = var.manage_sites && !local.nd_managed ? mso_site.site[site.name].id : data.mso_site.template_site[site.name].id
-                template_name      = template.name
-                anp_name           = "${ap.name}${local.defaults.ndo.schemas.templates.application_profiles.name_suffix}"
-                epg_name           = "${epg.name}${local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.name_suffix}"
-                ip                 = subnet.ip
-                description        = try(subnet.description, "")
-                scope              = try(subnet.scope, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.sites.subnets.scope)
-                shared             = try(subnet.shared, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.sites.subnets.shared)
-                no_default_gateway = try(subnet.no_default_gateway, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.sites.subnets.no_default_gateway)
-                primary            = try(subnet.primary, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.sites.subnets.primary)
+                key                   = "${schema.name}/${template.name}/${ap.name}/${epg.name}/${site.name}/${subnet.ip}"
+                schema_id             = mso_schema.schema[schema.name].id
+                site_id               = var.manage_sites && !local.nd_managed ? mso_site.site[site.name].id : data.mso_site.template_site[site.name].id
+                template_name         = template.name
+                anp_name              = "${ap.name}${local.defaults.ndo.schemas.templates.application_profiles.name_suffix}"
+                epg_name              = "${epg.name}${local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.name_suffix}"
+                ip                    = subnet.ip
+                description           = try(subnet.description, "")
+                scope                 = try(subnet.scope, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.sites.subnets.scope)
+                shared                = try(subnet.shared, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.sites.subnets.shared)
+                no_default_gateway    = try(subnet.no_default_gateway, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.sites.subnets.no_default_gateway)
+                ip_dataplane_learning = try(subnet.ip_dataplane_learning, null) == null ? null : (subnet.ip_dataplane_learning ? "enabled" : "disabled")
+                primary               = try(subnet.primary, local.defaults.ndo.schemas.templates.application_profiles.endpoint_groups.sites.subnets.primary)
               }
             ]
           ]
@@ -1305,18 +1312,19 @@ locals {
 }
 
 resource "mso_schema_site_anp_epg_subnet" "schema_site_anp_epg_subnet" {
-  for_each           = { for subnet in local.endpoint_groups_sites_subnets : subnet.key => subnet }
-  schema_id          = each.value.schema_id
-  site_id            = each.value.site_id
-  template_name      = each.value.template_name
-  anp_name           = each.value.anp_name
-  epg_name           = each.value.epg_name
-  ip                 = each.value.ip
-  description        = each.value.description
-  scope              = each.value.scope
-  shared             = each.value.shared
-  no_default_gateway = each.value.no_default_gateway
-  primary            = each.value.primary
+  for_each               = { for subnet in local.endpoint_groups_sites_subnets : subnet.key => subnet }
+  schema_id              = each.value.schema_id
+  site_id                = each.value.site_id
+  template_name          = each.value.template_name
+  anp_name               = each.value.anp_name
+  epg_name               = each.value.epg_name
+  ip                     = each.value.ip
+  description            = each.value.description
+  scope                  = each.value.scope
+  shared                 = each.value.shared
+  no_default_gateway     = each.value.no_default_gateway
+  ip_data_plane_learning = each.value.ip_dataplane_learning
+  primary                = each.value.primary
 
   depends_on = [
     mso_schema_site_anp_epg.schema_site_anp_epg,
