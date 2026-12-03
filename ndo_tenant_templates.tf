@@ -8,6 +8,7 @@ locals {
   template_ids                     = { for template in try(jsondecode(data.mso_rest.templates.content), []) : template.templateName => { "id" : template.templateId } if template.templateType == "tenantPolicy" }
   service_device_template_ids      = { for template in try(jsondecode(data.mso_rest.templates.content), []) : template.templateName => { "id" : template.templateId } if template.templateType == "serviceDevice" }
   managed_service_device_templates = [for template in local.service_device_templates : template.name]
+  managed_tenant_policy_templates  = [for template in local.tenant_templates : template.name]
 }
 
 data "mso_rest" "templates" {
@@ -641,7 +642,7 @@ resource "mso_tenant_policies_netflow_exporter_site" "tenant_policies_netflow_ex
   dscp                   = each.value.dscp
 
   dynamic "application_epg" {
-    for_each = each.value.epg_type == "epg" ? [1] : []
+    for_each = each.value.epg_type == "epg" && each.value.vrf != null ? [1] : []
     content {
       tenant_name = each.value.tenant
       anp_name    = each.value.application_profile
@@ -651,7 +652,7 @@ resource "mso_tenant_policies_netflow_exporter_site" "tenant_policies_netflow_ex
   }
 
   dynamic "external_epg" {
-    for_each = each.value.epg_type == "external_epg" ? [1] : []
+    for_each = each.value.epg_type == "external_epg" && each.value.vrf != null ? [1] : []
     content {
       tenant_name       = each.value.tenant
       l3out_name        = each.value.l3out
@@ -674,8 +675,8 @@ locals {
         name                  = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_monitors.name_suffix}"
         template_name         = template.name
         description           = try(policy.description, null)
-        netflow_record_name   = try("${policy.flow_record}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_records.name_suffix}", null)
-        netflow_exporter_keys = [for exporter in try(policy.flow_exporters, []) : "${exporter}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.name_suffix}"]
+        netflow_record_name   = try("${policy.netflow_record}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_records.name_suffix}", null)
+        netflow_exporter_keys = [for exporter in try(policy.netflow_exporters, []) : "${exporter}${local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.name_suffix}"]
       }
     ]
   ])

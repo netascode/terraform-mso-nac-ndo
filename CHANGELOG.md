@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2.2.0 (unreleased)
+
+### New Features
+
+- Add support for `ip_dataplane_learning` on bridge domain and EPG subnets (requires ND 4.3)
+
 ## 2.1.0
 
 ### New Features
