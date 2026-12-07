@@ -255,21 +255,6 @@ defaults:
             name_suffix: ""
             factors:
               scope: transitive
-        set_rules:
-          name_suffix: ""
-          community_mode: append
-          next_hop_propagation: false
-          multipath: false
-          dampening:
-            half_life: 15
-            reuse_limit: 750
-            suppress_limit: 2000
-            max_suppress_time: 60
-          set_as_paths:
-            criteria: prepend
-            count: 1
-            asns:
-              order: 0
         route_control_route_maps:
           name_suffix: ""
           type: global

@@ -115,7 +115,6 @@ resource "mso_schema_template_deploy_ndo" "tenant_template" {
     mso_tenant_policies_ipsla_track_list.tenant_policies_ipsla_track_list,
     mso_tenant_policies_route_map_policy_multicast.tenant_policies_route_map_policy_multicast,
     mso_tenant_policies_match_rule_policy.tenant_policies_match_rule_policy,
-    mso_tenant_policies_set_rule_policy.tenant_policies_set_rule_policy,
     mso_tenant_policies_route_map_policy_route_control.tenant_policies_route_map_policy_route_control,
     mso_tenant_policies_route_map_policy_route_control_context.tenant_policies_route_map_policy_route_control_context,
     mso_tenant_policies_bgp_peer_prefix_policy.tenant_policies_bgp_peer_prefix_policy,

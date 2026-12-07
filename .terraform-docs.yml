@@ -64,6 +64,8 @@ content: |-
   $ export TF_CLI_ARGS_apply="-parallelism=1"
   ```
 
+  Set rules (`tenant_policies.set_rules` and route map context `set_rule`) are not supported by this module yet, because of a known issue on how NDO API is handling PATCH requests. Adding the first match rule, route map or route map context to a tenant policy template that has set rules fails or modifies the set rules. Support will be added once the fixed NDO version 4.4 is available. Until then, configure set rules with Ansible or the NDO GUI.
+
   {{ .Requirements }}
 
   {{ .Inputs }}
