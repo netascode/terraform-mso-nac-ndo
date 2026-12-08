@@ -606,9 +606,9 @@ locals {
             description             = try(site.description, null)
             destination_ip          = site.destination_ip
             destination_port        = tostring(site.destination_port)
-            source_type             = local.netflow_exporter_source_type_map[try(site.source_type, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.source_type)]
-            source_ip               = try(site.source_type, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.source_type) == "custom-src-ip" ? try(site.source_ip, null) : null
-            dscp                    = lookup(local.netflow_exporter_dscp_map, try(site.dscp, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.dscp), lower(try(site.dscp, local.defaults.ndo.tenant_templates.tenant_policies.netflow_exporters.sites.dscp)))
+            source_type             = local.netflow_exporter_source_type_map[site.source_type]
+            source_ip               = site.source_type == "custom-src-ip" ? try(site.source_ip, null) : null
+            dscp                    = lookup(local.netflow_exporter_dscp_map, site.dscp, lower(site.dscp))
             epg_type                = try(site.epg_type, null)
             tenant                  = try(site.tenant, template.tenant)
             application_profile     = try("${site.application_profile}${local.defaults.ndo.schemas.templates.application_profiles.name_suffix}", null)

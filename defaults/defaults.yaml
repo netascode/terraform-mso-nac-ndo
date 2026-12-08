@@ -305,9 +305,6 @@ defaults:
           name_suffix: ""
         netflow_exporters:
           name_suffix: ""
-          sites:
-            source_type: inband-mgmt-ip
-            dscp: CS2
         netflow_monitors:
           name_suffix: ""
         igmp_interface_policies:
