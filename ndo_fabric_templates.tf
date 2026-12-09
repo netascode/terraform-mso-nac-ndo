@@ -234,7 +234,6 @@ locals {
         key                     = "${template.name}/${profile.name}"
         template_name           = template.name
         name                    = profile.name
-        description             = try(profile.description, null)
         profile_template        = try(profile.template, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.template)
         announce_interval       = try(profile.announce_interval, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.announce_interval)
         sync_interval           = try(profile.sync_interval, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.sync_interval)
@@ -254,7 +253,6 @@ resource "mso_fabric_policies_ptp_policy_profile" "fabric_policies_ptp_policy_pr
   template_id           = mso_template.fabric_template[each.value.template_name].id
   ptp_policy_uuid       = mso_fabric_policies_ptp_policy.fabric_policies_ptp_policy[each.value.template_name].uuid
   name                  = each.value.name
-  description           = each.value.description
   profile_template      = each.value.profile_template
   announce_interval     = each.value.announce_interval
   sync_interval         = each.value.sync_interval
