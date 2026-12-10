@@ -174,6 +174,7 @@ resource "mso_schema_template_deploy_ndo" "fabric_template" {
     mso_fabric_policies_mcp_global_policy.fabric_policies_mcp_global_policy,
     # mso_fabric_policies_macsec_policy.fabric_policies_macsec_policy,
     mso_fabric_policies_synce_interface_policy.fabric_policies_synce_interface_policy,
+    mso_fabric_policies_node_settings.fabric_policies_node_settings,
     mso_fabric_policies_interface_setting.fabric_policies_interface_setting,
   ]
 }
