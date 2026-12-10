@@ -274,6 +274,50 @@ resource "mso_fabric_policies_synce_interface_policy" "fabric_policies_synce_int
 }
 
 locals {
+  fabric_node_settings = flatten([
+    for template in local.fabric_templates : [
+      for ns in try(template.node_settings, []) : {
+        key           = "${template.name}/${ns.name}"
+        name          = ns.name
+        template_name = template.name
+        description   = try(ns.description, null)
+        synce = try(ns.synce, null) != null ? {
+          admin_state   = ns.synce.admin_state ? "enabled" : "disabled"
+          quality_level = ns.synce.quality_level
+        } : null
+        ptp = try(ns.ptp, null) != null ? {
+          node_domain = ns.ptp.node_domain
+          priority_2  = ns.ptp.priority_2
+        } : null
+      }
+    ]
+  ])
+}
+
+resource "mso_fabric_policies_node_settings" "fabric_policies_node_settings" {
+  for_each    = { for ns in local.fabric_node_settings : ns.key => ns }
+  template_id = mso_template.fabric_template[each.value.template_name].id
+  name        = each.value.name
+  description = each.value.description
+
+  dynamic "synce" {
+    for_each = each.value.synce != null ? [each.value.synce] : []
+    content {
+      admin_state   = synce.value.admin_state
+      quality_level = synce.value.quality_level
+    }
+  }
+
+  dynamic "ptp" {
+    for_each = each.value.ptp != null ? [each.value.ptp] : []
+    content {
+      node_domain = ptp.value.node_domain
+      priority_2  = ptp.value.priority_2
+    }
+  }
+}
+
+locals {
   fabric_interface_settings = flatten([
     for template in local.fabric_templates : [
       for intf in try(template.interfaces_settings, []) : {
