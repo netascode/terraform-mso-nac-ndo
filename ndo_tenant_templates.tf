@@ -585,10 +585,10 @@ locals {
     ]
   ])
   netflow_exporter_source_type_map = {
-    "custom-src-ip"  = "customSrcIP"
-    "inband-mgmt-ip" = "inbandMgmtIP"
-    "oob-mgmt-ip"    = "oobMgmtIP"
-    "ptep"           = "ptep"
+    "custom" = "customSrcIP"
+    "inb"    = "inbandMgmtIP"
+    "oob"    = "oobMgmtIP"
+    "ptep"   = "ptep"
   }
   netflow_exporter_dscp_map = {
     "EF" = "expedited_forwarding"
@@ -607,7 +607,7 @@ locals {
             destination_ip          = site.destination_ip
             destination_port        = tostring(site.destination_port)
             source_type             = local.netflow_exporter_source_type_map[site.source_type]
-            source_ip               = site.source_type == "custom-src-ip" ? try(site.source_ip, null) : null
+            source_ip               = site.source_type == "custom" ? try(site.source_ip, null) : null
             dscp                    = lookup(local.netflow_exporter_dscp_map, site.dscp, lower(site.dscp))
             epg_type                = try(site.epg_type, null)
             tenant                  = try(site.tenant, template.tenant)
