@@ -1,0 +1,10 @@
+schema: 1
+tools:
+  nac-validate: 2.2.0
+  nac-test: 2.1.1
+config:
+  env:
+    required:
+    - MSO_URL
+    - MSO_USERNAME
+    - MSO_PASSWORD

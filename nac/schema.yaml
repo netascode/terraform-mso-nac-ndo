@@ -1,0 +1,973 @@
+---
+ndo: include('ndo', required=False)
+defaults: any(required=False)
+---
+ndo:
+  version: any(enum('nd4.1', 'nd4.2', 'nd4.3'), regex('^[0-9]+[.][0-9]+[0-9a-z.]*$'), num(), required=False)
+  system_config: include('system_config', required=False)
+  remote_locations: list(include('remote_locations'), primary_key='name', required=False)
+  sites: list(include('sites'), primary_key='name', required=False)
+  fabric_connectivity: include('fabric_connectivity', required=False)
+  tenants: list(include('tenants'), primary_key='name', required=False)
+  schemas: list(include('schemas'), primary_key='name', required=False)
+  tenant_templates: include('tenant_templates', required=False)
+  fabric_templates: include('fabric_templates', required=False)
+  undeploy_order: bool(required=False)
+
+system_config:
+  banner: include('sc_banner', required=False)
+
+sc_banner:
+  alias: str(required=False)
+  type: enum('informational', 'warning', 'critical', required=False)
+  message: str(required=False)
+  state: enum('active', 'inactive', required=False)
+
+remote_locations:
+  name: str()
+  description: str(required=False)
+  hostname_ip: str()
+  port: int(min=0, max=65535, required=False)
+  protocol: enum('scp', 'sftp', required=False)
+  path: str(required=False)
+  authentication: enum('password', 'sshKey', required=False)
+  username: str(required=False)
+  password: any(str(), null(), required=False)
+  ssh_key: any(str(), null(), required=False)
+  passphrase: any(str(), null(), required=False)
+
+sites:
+  name: str()
+  apic_urls: list(str(), unique=True)
+  username: str(required=False)
+  password: any(str(), null(), required=False)
+  id: int(min=1, required=False)
+  fabric_id: int(min=1, required=False)
+  location: include('sites_location', required=False)
+  multisite: bool(required=False)
+  multicast_tep: ip(type='address', required=False)
+  bgp: include('sites_bgp', required=False)
+  ospf: include('sites_ospf', required=False)
+  routed_domain: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  ospf_policies: list(include('sites_ospf_policies'), primary_key='name', required=False)
+  pods: list(include('sites_pods'), primary_key='id', unique='unicast_tep', required=False)
+
+sites_location:
+  long: str()
+  lat: str()
+
+sites_bgp:
+  as: int(min=1, max=4294967295, required=False)
+  password: any(str(), null(), required=False)
+
+sites_ospf:
+  area_id: any(int(min=0, max=4294967295), enum('backbone'), ip(type='address'), required=False)
+  area_type: enum('regular', 'stub', 'nssa', required=False)
+
+sites_ospf_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  network_type: enum('point-to-point', 'broadcast', required=False)
+  priority: int(min=0, max=255, required=False)
+  interface_cost: int(min=0, max=65535, required=False)
+  passive_interface: bool(required=False)
+  mtu_ignore: bool(required=False)
+  advertise_subnet: bool(required=False)
+  bfd: bool(required=False)
+  hello_interval: int(min=1, max=65535, required=False)
+  dead_interval: int(min=1, max=65535, required=False)
+  retransmit_interval: int(min=1, max=65535, required=False)
+  retransmit_delay: int(min=1, max=450, required=False)
+
+sites_pods:
+  id: int(min=1, max=255)
+  unicast_tep: ip(type='address', required=False)
+  spines: list(include('sites_pods_spines'), primary_key='name', unique='id', required=False)
+  external_tep_pools: list(include('sites_pods_external_tep_pools'), primary_key='ip', required=False)
+
+sites_pods_external_tep_pools:
+  ip: ip(type='network')
+
+sites_pods_spines:
+  id: int(min=1, max=4000)
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  bgp_peering: bool(required=False)
+  bgp_route_reflector: bool(required=False)
+  control_plane_tep: ip(type='address', required=False)
+  interfaces: list(include('sites_pods_spines_interfaces'), unique='module,port', required=False)
+
+sites_pods_spines_interfaces:
+  port: int(min=1, max=127)
+  module: int(min=1, max=9, required=False)
+  ip: ip(type='interface')
+  mtu: any(enum('inherit'), int(min=576, max=9216), required=False)
+  ospf: include('sites_pods_spines_interfaces_ospf', required=False)
+  bgp: include('sites_pods_spines_interfaces_bgp', required=False)
+
+sites_pods_spines_interfaces_bgp:
+  ip: ip(type='address')
+  remote_as: int(min=1, max=4294967295)
+  password: any(str(), null(), required=False)
+  bfd: bool(required=False)
+  admin_state: bool(required=False)
+
+sites_pods_spines_interfaces_ospf:
+  policy: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  authentication_type: enum('none', 'simple', 'md5', required=False)
+  authentication_key: any(str(), null(), required=False)
+  authentication_key_id: int(min=1, max=255, required=False)
+
+fabric_connectivity:
+  bgp: include('fc_bgp', required=False)
+
+fc_bgp:
+  peering_type: enum('full-mesh', 'route-reflector', required=False)
+  ttl: int(min=1, max=255, required=False)
+  max_as: int(min=0, max=2000, required=False)
+  keepalive_interval: int(min=0, max=3600, required=False)
+  hold_interval: int(min=0, max=3600, required=False)
+  stale_interval: int(min=1, max=3600, required=False)
+  graceful_restart: bool(required=False)
+
+tenants:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  sites: list(include('tenants_sites'), primary_key='name', required=False)
+  users: list(include('tenants_users'), primary_key='name', required=False)
+  orchestrator_only: bool(required=False)
+
+tenants_sites:
+  name: str()
+  azure_subscription_id: str(required=False)
+  azure_shared_tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+tenants_users:
+  name: str()
+  domain: str(required=False)
+
+schemas:
+  name: regex('^[a-zA-Z0-9\s+_.:-]{1,64}$')
+  templates: list(include('schemas_templates'), primary_key='name', required=False)
+
+schemas_templates:
+  name: str()
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  type: enum('multi_site', 'autonomous', required=False)
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  application_profiles: list(include('t_application_profiles'), primary_key='name', required=False)
+  vrfs: list(include('t_vrfs'), primary_key='name', required=False)
+  bridge_domains: list(include('t_bridge_domains'), primary_key='name', required=False)
+  filters: list(include('t_filters'), primary_key='name', required=False)
+  contracts: list(include('t_contracts'), primary_key='name', required=False)
+  l3outs: list(include('t_l3outs'), primary_key='name', required=False)
+  external_endpoint_groups: list(include('t_external_endpoint_groups'), primary_key='name', required=False)
+  service_graphs: list(include('t_service_graphs'), primary_key='name', required=False)
+  sites: list(str(), unique=True, required=False)
+  deploy_order: int(min=1, max=3, required=False)
+
+t_application_profiles:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  endpoint_groups: list(include('t_ap_endpoint_groups'), primary_key='name', required=False)
+
+t_ap_endpoint_groups:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  useg: bool(required=False)
+  intra_epg_isolation: bool(required=False)
+  proxy_arp: bool(required=False)
+  preferred_group: bool(required=False)
+  bridge_domain: include('t_ap_epg_bridge_domain', required=False)
+  vrf: include('t_ap_epg_vrf', required=False)
+  subnets: list(include('t_ap_epg_subnets'), primary_key='ip', required=False)
+  contracts: include('t_ap_epg_contracts', required=False)
+  sites: list(include('t_ap_epg_sites'), primary_key='name', required=False)
+
+t_ap_epg_bridge_domain:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_ap_epg_vrf:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_ap_epg_subnets:
+  ip: ip(type='interface')
+  scope: enum('private', 'public', required=False)
+  shared: bool(required=False)
+  no_default_gateway: bool(required=False)
+  primary: bool(required=False)
+  ip_dataplane_learning: bool(required=False)
+
+t_ap_epg_contracts:
+  consumers: list(include('t_ap_epg_contracts_consumers'), primary_key='name', required=False)
+  providers: list(include('t_ap_epg_contracts_providers'), primary_key='name', required=False)
+
+t_ap_epg_contracts_consumers:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_ap_epg_contracts_providers:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_ap_epg_sites:
+  name: str()
+  physical_domains: list(include('t_ap_epg_sites_physical_domains'), primary_key='name', required=False)
+  vmware_vmm_domains: list(include('t_ap_epg_sites_vmware_vmm_domains'), primary_key='name', required=False)
+  static_ports: list(include('t_ap_epg_sites_static_ports'), unique='type,pod,node,node_1,node_2,fex,fex_2,module,port,sub_port,channel', required=False)
+  static_leafs: list(include('t_ap_epg_sites_static_leafs'), unique='pod,node', required=False)
+  subnets: list(include('t_ap_epg_sites_subnets'), primary_key='ip', required=False)
+  selectors: list(include('t_ap_epg_sites_selectors'), primary_key='name', required=False)
+
+t_ap_epg_sites_physical_domains:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  deployment_immediacy: enum('immediate', 'lazy', required=False)
+  resolution_immediacy: enum('immediate', 'lazy', 'pre-provision', required=False)
+
+t_ap_epg_sites_vmware_vmm_domains:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  deployment_immediacy: enum('immediate', 'lazy', required=False)
+  resolution_immediacy: enum('immediate', 'lazy', 'pre-provision', required=False)
+  custom_epg_name: regex('^.{1,80}$', required=False)
+  vlan_mode: enum('static', 'dynamic', required=False)
+  vlan: int(min=1, max=4096, required=False)
+  u_segmentation: bool(required=False)
+  useg_vlan: int(min=1, max=4096, required=False)
+  enhanced_lag_policy_name: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+t_ap_epg_sites_static_ports:
+  type: enum('port', 'vpc', 'pc', required=False)
+  pod: int(min=1, max=255, required=False)
+  node: int(min=1, max=4000, required=False)
+  fex: int(min=101, max=199, required=False)
+  fex_2: int(min=101, max=199, required=False)
+  node_1: int(min=1, max=4000, required=False)
+  node_2: int(min=1, max=4000, required=False)
+  port: int(min=1, max=127, required=False)
+  sub_port: int(min=1, max=16, required=False)
+  module: int(min=1, max=9, required=False)
+  channel: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  vlan: int(min=1, max=4096)
+  useg_vlan: int(min=1, max=4096, required=False)
+  deployment_immediacy: enum('immediate', 'lazy', required=False)
+  mode: enum('regular', 'native', 'untagged', required=False)
+
+t_ap_epg_sites_static_leafs:
+  pod: int(min=1, max=255, required=False)
+  node: int(min=1, max=4000)
+  vlan: int(min=1, max=4096)
+
+t_ap_epg_sites_subnets:
+  ip: ip(type='interface')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  scope: enum('private', 'public', required=False)
+  shared: bool(required=False)
+  no_default_gateway: bool(required=False)
+  primary: bool(required=False)
+  ip_dataplane_learning: bool(required=False)
+
+t_ap_epg_sites_selectors:
+  name: str()
+  expressions: list(include('t_ap_epg_sites_selectors_expressions'), primary_key='key,operator,value', required=False)
+
+t_ap_epg_sites_selectors_expressions:
+  key: enum('ipAddress', 'region')
+  operator: enum('equals', 'notEquals')
+  value: str()
+
+t_vrfs:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  data_plane_learning: bool(required=False)
+  preferred_group: bool(required=False)
+  l3_multicast: bool(required=False)
+  vzany: bool(required=False)
+  sites: list(include('t_vrf_sites'), primary_key='name', required=False)
+  contracts: include('t_vrfs_contracts', required=False)
+  site_aware_policy_enforcement: bool(required=False)
+
+t_vrfs_contracts:
+  consumers: list(include('t_vrfs_contracts_consumers'), primary_key='name', required=False)
+  providers: list(include('t_vrfs_contracts_providers'), primary_key='name', required=False)
+
+t_vrfs_contracts_consumers:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_vrfs_contracts_providers:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_vrf_sites:
+  name: str()
+  regions: list(include('t_vrf_sites_regions'), primary_key='name', required=False)
+
+t_vrf_sites_regions:
+  name: str()
+  hub_network: bool(required=False)
+  hub_network_name: str(required=False)
+  hub_network_tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  vpn_gateway: bool(required=False)
+  cidrs: list(include('t_vrf_sites_regions_cidrs'), primary_key='ip', required=False)
+
+t_vrf_sites_regions_cidrs:
+  ip: ip()
+  subnets: list(include('t_vrf_sites_regions_cidrs_subnets'), primary_key='ip', required=False)
+
+t_vrf_sites_regions_cidrs_subnets:
+  ip: ip()
+  zone: str(required=False)
+  name: str(required=False)
+
+t_bridge_domains:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  l2_unknown_unicast: enum('proxy', 'flood', required=False)
+  intersite_bum_traffic: bool(required=False)
+  optimize_wan_bandwidth: bool(required=False)
+  l2_stretch: bool(required=False)
+  unicast_routing: bool(required=False)
+  arp_flooding: bool(required=False)
+  l3_multicast: bool(required=False)
+  virtual_mac: mac(required=False)
+  multi_destination_flooding: enum('bd-flood', 'encap-flood', 'drop', required=False)
+  unknown_ipv4_multicast: enum('flood', 'opt-flood', required=False)
+  unknown_ipv6_multicast: enum('flood', 'opt-flood', required=False)
+  ep_move_detection_mode: enum('garp', 'none', required=False)
+  vrf: include('t_bd_vrf')
+  subnets: list(include('t_bd_subnets'), primary_key='ip', required=False)
+  sites: list(include('t_bd_sites'), primary_key='name', required=False)
+  dhcp_policies: list(include('t_bd_dhcp_policies'), primary_key='dhcp_relay_policy', required=False)
+
+t_bd_vrf:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_bd_subnets:
+  ip: ip(type='interface')
+  scope: enum('private', 'public', required=False)
+  shared: bool(required=False)
+  no_default_gateway: bool(required=False)
+  querier: bool(required=False)
+  primary: bool(required=False)
+  ip_dataplane_learning: bool(required=False)
+
+t_bd_dhcp_policies:
+  tenant_policies_template: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  dhcp_relay_policy: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  dhcp_option_policy: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+t_bd_sites:
+  name: str()
+  advertise_host_routes: bool(required=False)
+  subnets: list(include('t_bd_subnets'), primary_key='ip', required=False)
+  l3outs: list(regex('^[a-zA-Z0-9_.:-]{1,64}$'), unique=True, required=False)
+  mac: mac(required=False)
+
+t_filters:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  entries: list(include('t_filters_entries'), primary_key='name', required=False)
+
+t_filters_entries:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  ethertype: enum('unspecified', 'ipv4', 'trill', 'arp', 'ipv6', 'mpls_ucast', 'mac_security', 'fcoe', 'ip', required=False)
+  protocol: any(int(min=0, max=255), enum('unspecified', 'icmp', 'igmp', 'tcp', 'egp', 'igp', 'udp', 'icmpv6', 'eigrp', 'ospfigp', 'pim', 'l2tp'), required=False)
+  source_from_port: any(int(min=0, max=65535), enum('unspecified', 'ftpData', 'smtp', 'dns', 'http', 'pop3', 'https', 'rtsp', 'ssh'), required=False)
+  source_to_port: any(int(min=0, max=65535), enum('unspecified', 'ftpData', 'smtp', 'dns', 'http', 'pop3', 'https', 'rtsp', 'ssh'), required=False)
+  destination_from_port: any(int(min=0, max=65535), enum('unspecified', 'ftpData', 'smtp', 'dns', 'http', 'pop3', 'https', 'rtsp', 'ssh'), required=False)
+  destination_to_port: any(int(min=0, max=65535), enum('unspecified', 'ftpData', 'smtp', 'dns', 'http', 'pop3', 'https', 'rtsp', 'ssh'), required=False)
+  stateful: bool(required=False)
+
+t_l3outs:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  vrf: include('t_l3outs_vrf')
+
+t_l3outs_vrf:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_external_endpoint_groups:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  type: enum('on-premise', 'cloud', required=False)
+  preferred_group: bool(required=False)
+  vrf: include('t_eepg_vrf')
+  l3out: include('t_eepg_l3out', required=False)
+  application_profile: include('t_eepg_ap', required=False)
+  subnets: list(include('t_eepg_subnet'), primary_key='prefix', required=False)
+  contracts: include('t_eepg_contracts', required=False)
+  selectors: list(include('t_eepg_selectors'), primary_key='name', required=False)
+  sites: list(include('t_eepg_sites'), primary_key='name', required=False)
+
+t_eepg_vrf:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_eepg_l3out:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_eepg_ap:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_eepg_subnet:
+  prefix: ip(type='network')
+  import_route_control: bool(required=False)
+  export_route_control: bool(required=False)
+  shared_route_control: bool(required=False)
+  import_security: bool(required=False)
+  shared_security: bool(required=False)
+  aggregate_import: bool(required=False)
+  aggregate_export: bool(required=False)
+  aggregate_shared: bool(required=False)
+
+t_eepg_contracts:
+  consumers: list(include('t_eepg_contracts_consumers'), primary_key='name', required=False)
+  providers: list(include('t_eepg_contracts_providers'), primary_key='name', required=False)
+
+t_eepg_contracts_consumers:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_eepg_contracts_providers:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+
+t_eepg_selectors:
+  name: str()
+  ips: list(ip())
+
+t_eepg_sites:
+  name: str()
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  l3out: include('t_eepg_sites_l3out', required=False)
+  route_reachability: enum('internet', 'site-ext', required=False)
+  selectors: list(include('t_eepg_sites_selectors'), primary_key='name', required=False)
+
+t_eepg_sites_l3out:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  schema: str(required=False)
+  template: str(required=False)
+
+t_eepg_sites_selectors:
+  name: str()
+  ips: list(ip())
+
+t_contracts:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  scope: enum('application-profile', 'tenant', 'context', 'global', required=False)
+  type: enum('bothWay', 'oneWay', required=False)
+  filters: list(include('t_contracts_filters'), primary_key='name', required=False)
+  provider_to_consumer_filters: list(include('t_contracts_filters'), primary_key='name', required=False)
+  consumer_to_provider_filters: list(include('t_contracts_filters'), primary_key='name', required=False)
+  service_graph: include('t_contracts_service_graph', required=False)
+  service_chaining: include('t_contracts_service_chaining', required=False)
+
+t_contracts_filters:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+  log: bool(required=False)
+  policy_compression: bool(required=False)
+
+t_contracts_service_graph:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+  nodes: list(include('t_contracts_service_graph_nodes'), primary_key='name')
+
+t_contracts_service_graph_nodes:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  index: int(min=1, max=3, required=False)
+  provider: include('t_contracts_service_graph_nodes_prov')
+  consumer: include('t_contracts_service_graph_nodes_con')
+
+t_contracts_service_graph_nodes_prov:
+  bridge_domain: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+  sites: list(include('t_contracts_service_graph_nodes_prov_sites'), primary_key='name')
+
+t_contracts_service_graph_nodes_prov_sites:
+  name: str()
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  device: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  logical_interface: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  redirect_policy: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+t_contracts_service_graph_nodes_con:
+  bridge_domain: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  schema: str(required=False)
+  template: str(required=False)
+  sites: list(include('t_contracts_service_graph_nodes_con_sites'), primary_key='name')
+
+t_contracts_service_graph_nodes_con_sites:
+  name: str()
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  device: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  logical_interface: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  redirect_policy: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+t_contracts_service_chaining:
+  node_filter: enum('allow-all', 'filters-from-contract', required=False)
+  nodes: list(include('t_contracts_service_chaining_nodes'), primary_key='service_device_template,device')
+
+t_contracts_service_chaining_nodes:
+  service_device_template: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  device: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  device_type: enum('firewall', 'load_balancer', 'other', required=False)
+  consumer_interface: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  consumer_redirect: bool(required=False)
+  provider_interface: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  provider_redirect: bool(required=False)
+
+t_service_graphs:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  nodes: list(include('t_service_graphs_nodes'), primary_key='name')
+
+t_service_graphs_nodes:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  type: enum('firewall', 'load-balancer', 'other', required=False)
+  index: int(min=1, max=3, required=False)
+  sites: list(include('t_service_graphs_nodes_sites'), primary_key='name')
+
+t_service_graphs_nodes_sites:
+  name: str()
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  device: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+
+tenant_templates:
+  service_devices: list(include('service_device'), primary_key='name', required=False)
+  tenant_policies: list(include('tenant_policies'), primary_key='name', required=False)
+
+service_device:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  sites: list(str(), required=False)
+  cluster: list(include('service_device_cluster'), primary_key='name', required=False)
+
+service_device_cluster:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  device_type: enum('firewall', 'load_balancer', 'other', required=False)
+  device_mode: enum('layer3', 'layer2', 'layer1', required=False)
+  sites: list(include('service_device_cluster_sites'), primary_key='name', required=False)
+  interfaces: list(include('service_device_cluster_interfaces'), primary_key='name', required=False)
+
+service_device_cluster_sites:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  domain_type: enum('vmm', 'physical', required=False)
+  domain_name: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  vmm_type: enum('VMware', 'Microsoft', 'Redhat', required=False)
+  trunking_port: bool(required=False)
+  promiscuous_mode: bool(required=False)
+  site_vlan: int(min=1, max=4096, required=False)
+  high_availability_mode: enum('activeActive', 'activeStandby', required=False)
+
+service_device_cluster_interfaces:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  interface_type: enum('l3out', 'bd')
+  schema: regex('^[a-zA-Z0-9\s+_.:-]{1,64}$')
+  template: str()
+  bridge_domain: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  external_endpoint_group: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  vlan: int(min=1, max=4096, required=False)
+  ip_sla: include('service_device_ip_sla', required=False)
+  redirect: bool(required=False)
+  load_balance_hashing: enum('sourceIP', 'destinationIP', 'sourceDestinationAndProtocol', required=False)
+  pod_aware_redirection: bool(required=False)
+  anycast: bool(required=False)
+  rewrite_source_mac: bool(required=False)
+  advanced_tracking_options: bool(required=False)
+  static_mac: bool(required=False)
+  tag_based_sorting: bool(required=False)
+  preferred_group: bool(required=False)
+  resilient_hash: bool(required=False)
+  backup_redirect_ip: bool(required=False)
+  threshold: include('service_device_cluster_interfaces_threshold', required=False)
+  sites: list(include('service_device_cluster_interfaces_sites'), primary_key='name', required=False)
+
+service_device_ip_sla:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  template: str()
+
+service_device_cluster_interfaces_threshold:
+  min_threshold: int(min=0, max=100, required=False)
+  max_threshold: int(min=0, max=100, required=False)
+  down_action: enum('permit', 'deny', 'bypass', required=False)
+
+service_device_cluster_interfaces_sites:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  elag: str(required=False)
+  domain_name: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  vlan: int(min=1, max=4096, required=False)
+  pbr_destinations: list(include('service_device_cluster_interfaces_sites_pbr_destinations'), unique='ip,mac', required=False)
+  fabric_interfaces: list(include('service_device_cluster_interfaces_sites_fabric_interfaces'), unique='type,pod,node,node_2,module,port,channel,vmm_name,vnic', required=False)
+
+service_device_cluster_interfaces_sites_pbr_destinations:
+  tag: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  mac: mac(required=False)
+  ip: ip(type='address', required=False)
+  weight: int(min=1, max=10, required=False)
+  backup: bool(required=False)
+  additional_tracking_ip: ip(type='address', required=False)
+  pod: int(min=1, max=255, required=False)
+
+service_device_cluster_interfaces_sites_fabric_interfaces:
+  type: enum('port', 'vpc', 'dpc', required=False)
+  node: int(min=1, max=4000, required=False)
+  node_2: int(min=1, max=4000, required=False)
+  pod: int(min=1, max=255, required=False)
+  vlan: int(min=1, max=4096, required=False)
+  channel: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  module: int(min=1, max=9, required=False)
+  port: int(min=1, max=127, required=False)
+  tag: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  vmm_name: str(required=False)
+  vnic: str(required=False)
+
+tenant_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  dhcp_relay_policies: list(include('tp_dhcp_relay_policies'), primary_key='name', required=False)
+  ip_sla_policies: list(include('tp_ip_sla_policies'), primary_key='name', required=False)
+  ip_sla_track_lists: list(include('tp_ip_sla_track_lists'), primary_key='name', required=False)
+  multicast_route_maps: list(include('tp_multicast_route_maps'), primary_key='name', required=False)
+  bgp_peer_prefix_policies: list(include('tp_bgp_peer_prefix_policies'), primary_key='name', required=False)
+  dhcp_option_policies: list(include('tp_dhcp_option_policies'), primary_key='name', required=False)
+  custom_qos_policies: list(include('tp_custom_qos_policies'), primary_key='name', required=False)
+  l3out_interface_routing_policies: list(include('tp_l3out_interface_routing_policies'), primary_key='name', required=False)
+  mld_snooping_policies: list(include('tp_mld_snooping_policies'), primary_key='name', required=False)
+  netflow_records: list(include('tp_netflow_records'), primary_key='name', required=False)
+  igmp_interface_policies: list(include('tp_igmp_interface_policies'), primary_key='name', required=False)
+  endpoint_mac_tag_policies: list(include('tp_endpoint_mac_tag_policies'), primary_key='mac', required=False)
+  sites: list(str(), required=False)
+  deploy_order: int(min=1, max=3, required=False)
+
+tp_dhcp_relay_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  providers: list(include('tp_dhcp_relay_policies_providers'), primary_key='name,type', required=False)
+
+tp_dhcp_relay_policies_providers:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  ip: ip(type='address')
+  type: enum('epg', 'external_epg')
+  schema: regex('^[a-zA-Z0-9\s+_.:-]{1,64}$')
+  template: str()
+  application_profile: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  endpoint_group: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  l3out: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  external_endpoint_group: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  use_server_vrf: bool(required=False)
+
+tp_ip_sla_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  frequency: int(min=1, max=300, required=False)
+  multiplier: int(min=1, max=100, required=False)
+  sla_type: enum('icmp', 'tcp', 'l2ping', 'http', required=False)
+  port: int(min=1, max=65535, required=False)
+  http_version: enum('HTTP10', 'HTTP11', required=False)
+  http_uri: regex('^/.{0,512}$', required=False)
+  request_data_size: int(min=0, max=17512, required=False)
+  type_of_service: int(min=0, max=255, required=False)
+  timeout: int(min=1, max=604800000, required=False)
+  threshold: int(min=1, max=604800000, required=False)
+  ipv6_traffic_class: int(min=0, max=255, required=False)
+
+tp_ip_sla_track_lists:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  type: enum('percentage', 'weight', required=False)
+  percentage_up: int(min=0, max=100, required=False)
+  percentage_down: int(min=0, max=100, required=False)
+  weight_up: int(min=0, max=65535, required=False)
+  weight_down: int(min=0, max=65535, required=False)
+  members: list(include('tp_ip_sla_track_list_members'), unique='destination_ip,scope_type,schema,template,bridge_domain,l3out', required=False)
+
+tp_ip_sla_track_list_members:
+  destination_ip: ip(type='address')
+  ip_sla_policy: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  scope_type: enum('bd', 'l3out')
+  schema: regex('^[a-zA-Z0-9\s+_.:-]{1,64}$')
+  template: str()
+  bridge_domain: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  l3out: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+tp_multicast_route_maps:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  entries: list(include('tp_multicast_route_map_entries'), primary_key='order', required=False)
+
+tp_multicast_route_map_entries:
+  order: int(min=0, max=65535)
+  source_ip: ip(required=False)
+  group_ip: ip(required=False)
+  rp_ip: ip(type='address,interface', required=False)
+  action: enum('permit', 'deny', required=False)
+
+tp_bgp_peer_prefix_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  action: enum('log', 'reject', 'restart', 'shutdown', required=False)
+  max_prefixes: int(min=1, max=300000, required=False)
+  threshold: int(min=1, max=100, required=False)
+  restart_time: int(min=1, max=65535, required=False)
+
+tp_dhcp_option_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  options: list(include('tp_dhcp_option_policies_options'), primary_key='name', required=False)
+
+tp_dhcp_option_policies_options:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  id: int(min=0, max=255, required=False)
+  data: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,64}$', required=False)
+
+tp_custom_qos_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  dscp_mappings: list(include('tp_custom_qos_dscp_mappings'), unique='dscp_from,dscp_to', required=False)
+  cos_mappings: list(include('tp_custom_qos_cos_mappings'), unique='dot1p_from,dot1p_to', required=False)
+
+tp_custom_qos_dscp_mappings:
+  dscp_from: enum('unspecified', 'af11', 'af12', 'af13', 'af21', 'af22', 'af23', 'af31', 'af32', 'af33', 'af41', 'af42', 'af43', 'cs0', 'cs1', 'cs2', 'cs3', 'cs4', 'cs5', 'cs6', 'cs7', 'expedited_forwarding', 'voice_admit', required=False)
+  dscp_to: enum('unspecified', 'af11', 'af12', 'af13', 'af21', 'af22', 'af23', 'af31', 'af32', 'af33', 'af41', 'af42', 'af43', 'cs0', 'cs1', 'cs2', 'cs3', 'cs4', 'cs5', 'cs6', 'cs7', 'expedited_forwarding', 'voice_admit', required=False)
+  dscp_target: enum('unspecified', 'af11', 'af12', 'af13', 'af21', 'af22', 'af23', 'af31', 'af32', 'af33', 'af41', 'af42', 'af43', 'cs0', 'cs1', 'cs2', 'cs3', 'cs4', 'cs5', 'cs6', 'cs7', 'expedited_forwarding', 'voice_admit', required=False)
+  cos_target: any(int(min=0, max=7), enum('unspecified', 'background', 'best_effort', 'excellent_effort', 'critical_applications', 'video', 'voice', 'internetwork_control', 'network_control'), required=False)
+  priority: enum('unspecified', 'level1', 'level2', 'level3', 'level4', 'level5', 'level6', required=False)
+
+tp_custom_qos_cos_mappings:
+  dot1p_from: any(int(min=0, max=7), enum('unspecified', 'background', 'best_effort', 'excellent_effort', 'critical_applications', 'video', 'voice', 'internetwork_control', 'network_control'), required=False)
+  dot1p_to: any(int(min=0, max=7), enum('unspecified', 'background', 'best_effort', 'excellent_effort', 'critical_applications', 'video', 'voice', 'internetwork_control', 'network_control'), required=False)
+  dscp_target: enum('unspecified', 'af11', 'af12', 'af13', 'af21', 'af22', 'af23', 'af31', 'af32', 'af33', 'af41', 'af42', 'af43', 'cs0', 'cs1', 'cs2', 'cs3', 'cs4', 'cs5', 'cs6', 'cs7', 'expedited_forwarding', 'voice_admit', required=False)
+  cos_target: any(int(min=0, max=7), enum('unspecified', 'background', 'best_effort', 'excellent_effort', 'critical_applications', 'video', 'voice', 'internetwork_control', 'network_control'), required=False)
+  priority: enum('unspecified', 'level1', 'level2', 'level3', 'level4', 'level5', 'level6', required=False)
+
+tp_l3out_interface_routing_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  bfd_multi_hop_settings: include('tp_l3out_intf_bfd_multihop', required=False)
+  bfd_settings: include('tp_l3out_intf_bfd', required=False)
+  ospf_interface_settings: include('tp_l3out_intf_ospf', required=False)
+
+tp_l3out_intf_bfd_multihop:
+  admin_state: bool(required=False)
+  detection_multiplier: int(min=1, max=50, required=False)
+  min_rx_interval: int(min=250, max=999, required=False)
+  min_tx_interval: int(min=250, max=999, required=False)
+
+tp_l3out_intf_bfd:
+  admin_state: bool(required=False)
+  detection_multiplier: int(min=1, max=50, required=False)
+  min_rx_interval: int(min=50, max=999, required=False)
+  min_tx_interval: int(min=50, max=999, required=False)
+  echo_rx_interval: int(min=50, max=999, required=False)
+  echo_admin_state: bool(required=False)
+  interface_control: bool(required=False)
+
+tp_l3out_intf_ospf:
+  network_type: enum('broadcast', 'point-to-point', required=False)
+  priority: int(min=0, max=255, required=False)
+  interface_cost: int(min=0, max=65535, required=False)
+  hello_interval: int(min=1, max=65535, required=False)
+  dead_interval: int(min=1, max=65535, required=False)
+  retransmit_interval: int(min=1, max=65535, required=False)
+  transmit_delay: int(min=1, max=450, required=False)
+  advertise_subnet: bool(required=False)
+  bfd: bool(required=False)
+  mtu_ignore: bool(required=False)
+  passive_participation: bool(required=False)
+
+tp_mld_snooping_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  admin_state: bool(required=False)
+  fast_leave_control: bool(required=False)
+  querier_control: bool(required=False)
+  querier_version: enum('v1', 'v2', required=False)
+  query_interval: int(min=1, max=18000, required=False)
+  query_response_interval: int(min=1, max=25, required=False)
+  last_member_query_interval: int(min=1, max=25, required=False)
+  start_query_interval: int(min=1, max=18000, required=False)
+  start_query_count: int(min=1, max=10, required=False)
+
+tp_netflow_records:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  match_parameters: list(enum('dst-ip', 'dst-ipv4', 'dst-ipv6', 'dst-mac', 'dst-port', 'ethertype', 'proto', 'src-ip', 'src-ipv4', 'src-ipv6', 'src-mac', 'src-port'), required=False)
+
+tp_igmp_interface_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  version3_asm: bool(required=False)
+  fast_leave: bool(required=False)
+  report_link_local_groups: bool(required=False)
+  igmp_version: enum('v2', 'v3', required=False)
+  group_timeout: int(min=3, max=65535, required=False)
+  query_interval: int(min=1, max=18000, required=False)
+  query_response_interval: int(min=1, max=25, required=False)
+  last_member_count: int(min=1, max=5, required=False)
+  last_member_response_time: int(min=1, max=25, required=False)
+  startup_query_count: int(min=1, max=10, required=False)
+  startup_query_interval: int(min=1, max=18000, required=False)
+  querier_timeout: int(min=1, max=65535, required=False)
+  robustness_variable: int(min=1, max=7, required=False)
+  maximum_multicast_entries: int(min=1, max=4294967295, required=False)
+  reserved_multicast_entries: int(min=0, max=4294967295, required=False)
+  state_limit_route_map: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  report_policy_route_map: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  static_report_route_map: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+tp_endpoint_mac_tag_policies:
+  mac: regex('^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$')
+  scope_type: enum('bd', 'vrf')
+  schema: regex('^[a-zA-Z0-9\s+_.:-]{1,64}$')
+  template: str()
+  bridge_domain: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  vrf: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  tag_annotations: list(include('tp_endpoint_mac_tag_key_value'), primary_key='key', required=False)
+  policy_tags: list(include('tp_endpoint_mac_tag_key_value'), primary_key='key', required=False)
+
+tp_endpoint_mac_tag_key_value:
+  key: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  value: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+
+fabric_templates:
+  fabric_policies: list(include('fabric_policies'), primary_key='name', required=False)
+
+fabric_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  vlan_pools: list(include('fp_vlan_pools'), primary_key='name', required=False)
+  physical_domains: list(include('fp_physical_domains'), primary_key='name', required=False)
+  l3_domains: list(include('fp_l3_domains'), primary_key='name', required=False)
+  mcp_global_policy: include('fp_mcp_global_policy', required=False)
+  synce_interface_policies: list(include('fp_synce_interface_policies'), primary_key='name', required=False)
+  interfaces_settings: list(include('fp_interfaces_settings'), primary_key='name', required=False)
+  sites: list(str(), required=False)
+  deploy_order: int(min=1, max=3, required=False)
+
+fp_vlan_pools:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  ranges: list(include('fp_vlan_pools_vlan_ranges'), unique='from,to', required=False)
+
+fp_vlan_pools_vlan_ranges:
+  from: int(min=1, max=4094, required=False)
+  to: int(min=1, max=4094, required=False)
+
+fp_physical_domains:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  vlan_pool: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+
+fp_l3_domains:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  vlan_pool: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+
+fp_mcp_global_policy:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  admin_state: bool(required=False)
+  enable_mcp_pdu_per_vlan: bool(required=False)
+  key: str()
+  loop_detection: int(min=1, max=255, required=False)
+  transmission_frequency_sec: int(min=0, max=300, required=False)
+  transmission_frequency_msec: int(min=0, max=999, required=False)
+  initial_delay: int(min=0, max=1800, required=False)
+  port_disable_protection: bool(required=False)
+
+fp_synce_interface_policies:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  admin_state: bool(required=False)
+  sync_state_message: bool(required=False)
+  selection_input: bool(required=False)
+  source_priority: int(min=0, max=254, required=False)
+  wait_to_restore: int(min=0, max=12, required=False)
+
+fp_interfaces_settings:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  type: enum('physical', 'port-channel', required=False)
+  link_level: include('fp_is_link_level', required=False)
+  l2_interface: include('fp_is_l2_interface', required=False)
+  cdp: include('fp_is_cdp', required=False)
+  lldp: include('fp_is_lldp', required=False)
+  stp: include('fp_is_stp', required=False)
+  llfc: include('fp_is_llfc', required=False)
+  mcp: include('fp_is_mcp', required=False)
+  pfc: include('fp_is_pfc', required=False)
+  port_channel: include('fp_is_port_channel', required=False)
+  domains: list(regex('^[a-zA-Z0-9_.:-]{1,64}$'), required=False)
+  synce_policy: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+fp_is_link_level:
+  speed: enum('100M', '1G', '10G', '25G', '40G', '50G', '100G', '200G', '400G', 'inherit', required=False)
+  auto: bool(required=False)
+  auto_enforce: bool(required=False)
+  fec_mode: enum('inherit','disabled', 'cl91-rs-fec', 'cl74-fc-fec', 'auto-fec', 'ieee-rs-fec', 'cons16-rs-fec', 'kp-fec', required=False)
+  debounce_interval: int(min=0, max=5000, required=False)
+  bring_up_delay: int(min=0, max=10000, required=False)
+
+fp_is_l2_interface:
+  vlan_scope: enum('global', 'portlocal', required=False)
+  qinq: enum('disabled', 'edgePort', 'corePort', 'doubleQtagPort', required=False)
+  reflective_relay: bool(required=False)
+
+fp_is_cdp:
+  admin_state: bool(required=False)
+
+fp_is_lldp:
+  admin_state: bool(required=False)
+  transmit_state: bool(required=False)
+  receive_state: bool(required=False)
+
+fp_is_stp:
+  bpdu_filter: bool(required=False)
+  bpdu_guard: bool(required=False)
+
+fp_is_llfc:
+  transmit_state: bool(required=False)
+  receive_state: bool(required=False)
+
+fp_is_mcp:
+  admin_state: bool(required=False)
+  strict_mode: bool(required=False)
+  initial_delay_time: int(min=0, max=1800, required=False)
+  transmission_frequency_sec: int(min=0, max=300, required=False)
+  transmission_frequency_msec: int(min=0, max=999, required=False)
+  grace_period_sec: int(min=0, max=300, required=False)
+  grace_period_msec: int(min=0, max=999, required=False)
+
+fp_is_pfc:
+  admin_state: bool(required=False)
+  auto: bool(required=False)
+
+fp_is_port_channel:
+  mode: enum('lacp-active', 'lacp-passive', 'static-channel-mode-on', 'mac-pinning', 'mac-pinning-physical-nic-load', 'use-explicit-failover-order', required=False)
+  suspend_individual: bool(required=False)
+  graceful_convergence: bool(required=False)
+  fast_select_standby: bool(required=False)
+  load_defer: bool(required=False)
+  symmetric_hash: bool(required=False)
+  min_links: int(min=1, max=16, required=False)
+  max_links: int(min=1, max=64, required=False)
+  load_balance_hashing: enum('destination-ip', 'layer-4-destination-ip', 'layer-4-source-ip', 'source-ip', required=False)
