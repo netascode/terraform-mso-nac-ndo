@@ -860,6 +860,7 @@ fabric_policies:
   mcp_global_policy: include('fp_mcp_global_policy', required=False)
   synce_interface_policies: list(include('fp_synce_interface_policies'), primary_key='name', required=False)
   interfaces_settings: list(include('fp_interfaces_settings'), primary_key='name', required=False)
+  ptp_policy: include('fp_ptp_policy', required=False)
   sites: list(str(), required=False)
   deploy_order: int(min=1, max=3, required=False)
 
@@ -893,6 +894,32 @@ fp_mcp_global_policy:
   transmission_frequency_msec: int(min=0, max=999, required=False)
   initial_delay: int(min=0, max=1800, required=False)
   port_disable_protection: bool(required=False)
+
+fp_ptp_policy:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  admin_state: bool(required=False)
+  global_priority_1: int(min=1, max=255, required=False)
+  global_priority_2: int(min=0, max=255, required=False)
+  global_domain: int(min=0, max=128, required=False)
+  fabric_profile_template: enum('aes67', 'default', 'smpte', required=False)
+  fabric_announce_interval: int(min=-3, max=4, required=False)
+  fabric_sync_interval: int(min=-4, max=1, required=False)
+  fabric_delay_interval: int(min=-4, max=5, required=False)
+  fabric_announce_timeout: int(min=2, max=10, required=False)
+  ptp_profiles: list(include('fp_ptp_policy_ptp_profiles'), primary_key='name', required=False)
+
+fp_ptp_policy_ptp_profiles:
+  name: regex('^[a-zA-Z0-9_.:-]{1,16}$')
+  template: enum('aes67', 'default', 'smpte', 'telecom', required=False)
+  announce_interval: int(min=-3, max=4, required=False)
+  sync_interval: int(min=-4, max=1, required=False)
+  delay_interval: int(min=-4, max=5, required=False)
+  announce_timeout: int(min=2, max=10, required=False)
+  override_node_profile: bool(required=False)
+  priority: int(min=1, max=255, required=False)
+  forwardable: bool(required=False)
+  mismatch_handling: enum('drop', 'received', 'configured', required=False)
 
 fp_synce_interface_policies:
   name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
