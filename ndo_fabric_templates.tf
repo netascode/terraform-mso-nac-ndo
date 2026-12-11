@@ -228,24 +228,39 @@ resource "mso_fabric_policies_ptp_policy" "fabric_policies_ptp_policy" {
 }
 
 locals {
-  fabric_ptp_profiles = flatten([
+  # Telecom G.8275.1 only supports one value for these intervals, so they override
+  # the shared defaults for a telecom profile. Keep in sync with nac-aci
+  # templates/ndo/deploy/fabric_policy.j2.
+  ptp_telecom_intervals = {
+    announce_interval = -3
+    sync_interval     = -4
+    delay_interval    = -4
+  }
+  fabric_ptp_profiles_templates = flatten([
     for template in local.fabric_templates : [
       for profile in try(template.ptp_policy.ptp_profiles, []) : {
-        key                     = "${template.name}/${profile.name}"
-        template_name           = template.name
-        name                    = profile.name
-        profile_template        = try(profile.template, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.template)
-        announce_interval       = try(profile.announce_interval, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.announce_interval)
-        sync_interval           = try(profile.sync_interval, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.sync_interval)
-        delay_interval          = try(profile.delay_interval, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.delay_interval)
-        announce_timeout        = try(profile.announce_timeout, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.announce_timeout)
-        override_node_profile   = try(profile.override_node_profile, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.override_node_profile)
-        local_priority          = try(profile.priority, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.priority)
-        destination_mac_type    = try(profile.forwardable, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.forwardable) ? "forwardable" : "non_forwardable"
-        mismatched_mac_handling = lookup({ drop = "drop", received = "reply_with_received_mac", configured = "reply_with_config_mac" }, try(profile.mismatch_handling, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.mismatch_handling), "drop")
+        template_name    = template.name
+        profile          = profile
+        profile_template = try(profile.template, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.template)
       }
-    ] if try(template.ptp_policy, null) != null
+    ]
   ])
+  fabric_ptp_profiles = [
+    for item in local.fabric_ptp_profiles_templates : {
+      key                     = "${item.template_name}/${item.profile.name}"
+      template_name           = item.template_name
+      name                    = item.profile.name
+      profile_template        = item.profile_template
+      announce_interval       = try(item.profile.announce_interval, item.profile_template == "telecom" ? local.ptp_telecom_intervals.announce_interval : local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.announce_interval)
+      sync_interval           = try(item.profile.sync_interval, item.profile_template == "telecom" ? local.ptp_telecom_intervals.sync_interval : local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.sync_interval)
+      delay_interval          = try(item.profile.delay_interval, item.profile_template == "telecom" ? local.ptp_telecom_intervals.delay_interval : local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.delay_interval)
+      announce_timeout        = try(item.profile.announce_timeout, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.announce_timeout)
+      override_node_profile   = try(item.profile.override_node_profile, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.override_node_profile)
+      local_priority          = try(item.profile.priority, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.priority)
+      destination_mac_type    = try(item.profile.forwardable, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.forwardable) ? "forwardable" : "non_forwardable"
+      mismatched_mac_handling = lookup({ drop = "drop", received = "reply_with_received_mac", configured = "reply_with_config_mac" }, try(item.profile.mismatch_handling, local.defaults.ndo.fabric_templates.fabric_policies.ptp_policy.ptp_profiles.mismatch_handling), "drop")
+    }
+  ]
 }
 
 resource "mso_fabric_policies_ptp_policy_profile" "fabric_policies_ptp_policy_profile" {
