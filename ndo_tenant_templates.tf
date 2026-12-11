@@ -52,7 +52,13 @@ locals {
     for template in local.tenant_templates : [{
       name   = template.name
       tenant = contains(local.managed_tenants, template.tenant) ? mso_tenant.tenant[template.tenant].id : data.mso_tenant.tenant_templates_tenant[template.tenant].id
-    sites = [for site in try(template.sites, []) : var.manage_sites && !local.nd_managed ? mso_site.site[site].id : data.mso_site.tenant_templates_site[site].id] }]
+      sites  = [for site in try(template.sites, []) : var.manage_sites && !local.nd_managed ? mso_site.site[site].id : data.mso_site.tenant_templates_site[site].id]
+      has_set_rules = length(try(template.set_rules, [])) > 0 || anytrue(flatten([
+        for route_map in try(template.route_control_route_maps, []) : [
+          for context in try(route_map.contexts, []) : try(context.set_rule, null) != null
+        ]
+      ]))
+    }]
   ])
 }
 
@@ -72,6 +78,13 @@ resource "mso_template" "tenant_template" {
     mso_schema_template_external_epg.schema_template_external_epg,
     mso_schema_site_external_epg.schema_site_external_epg,
   ]
+
+  lifecycle {
+    precondition {
+      condition     = !each.value.has_set_rules
+      error_message = "Tenant policy template `${each.value.name}`: set rules (`set_rules` and route map context `set_rule`) are not supported with the current NDO releases (known NDO issue). Remove them, or configure them with Ansible or the NDO GUI."
+    }
+  }
 }
 
 locals {
@@ -289,6 +302,122 @@ resource "mso_tenant_policies_route_map_policy_multicast" "tenant_policies_route
       action              = route_map_multicast_entries.value.action
     }
   }
+}
+
+locals {
+  match_rules = flatten([
+    for template in local.tenant_templates : [
+      for policy in try(template.match_rules, []) : {
+        name          = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.match_rules.name_suffix}"
+        template_name = template.name
+        description   = try(policy.description, null)
+        prefixes = [for prefix in try(policy.prefixes, []) : {
+          prefix      = prefix.ip
+          description = try(prefix.description, null)
+          aggregate   = try(prefix.aggregate, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.aggregate)
+          # NDO rejects from/to prefix lengths when aggregate is false, APIC ignores them
+          from_prefix = try(prefix.aggregate, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.aggregate) ? try(prefix.from_length, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.from_length) : 0
+          to_prefix   = try(prefix.aggregate, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.aggregate) ? try(prefix.to_length, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.prefixes.to_length) : 0
+        }]
+        community_terms = [for term in try(policy.community_terms, []) : {
+          name        = "${term.name}${local.defaults.ndo.tenant_templates.tenant_policies.match_rules.community_terms.name_suffix}"
+          description = try(term.description, null)
+          factors = [for factor in try(term.factors, []) : {
+            community   = factor.community
+            scope       = try(factor.scope, local.defaults.ndo.tenant_templates.tenant_policies.match_rules.community_terms.factors.scope)
+            description = try(factor.description, null)
+          }]
+        }]
+      }
+    ]
+  ])
+}
+
+resource "mso_tenant_policies_match_rule_policy" "tenant_policies_match_rule_policy" {
+  for_each    = { for policy in local.match_rules : policy.name => policy }
+  template_id = mso_template.tenant_template[each.value.template_name].id
+  name        = each.value.name
+  description = each.value.description
+
+  dynamic "match_prefix" {
+    for_each = each.value.prefixes
+    content {
+      prefix      = match_prefix.value.prefix
+      description = match_prefix.value.description
+      aggregate   = match_prefix.value.aggregate
+      from_prefix = match_prefix.value.from_prefix
+      to_prefix   = match_prefix.value.to_prefix
+    }
+  }
+
+  dynamic "match_community_term" {
+    for_each = each.value.community_terms
+    content {
+      name        = match_community_term.value.name
+      description = match_community_term.value.description
+      dynamic "match_community_factor" {
+        for_each = match_community_term.value.factors
+        content {
+          community   = match_community_factor.value.community
+          scope       = match_community_factor.value.scope
+          description = match_community_factor.value.description
+        }
+      }
+    }
+  }
+}
+
+locals {
+  route_control_match_type_map = {
+    "combinable" = "prefix_and_routing_policy"
+    "global"     = "routing_policy_only"
+  }
+  route_control_route_maps = flatten([
+    for template in local.tenant_templates : [
+      for policy in try(template.route_control_route_maps, []) : {
+        name          = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.name_suffix}"
+        template_name = template.name
+        description   = try(policy.description, null)
+        match_type    = local.route_control_match_type_map[try(policy.type, local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.type)]
+      }
+    ]
+  ])
+  route_control_route_map_contexts = flatten([
+    for template in local.tenant_templates : [
+      for policy in try(template.route_control_route_maps, []) : [
+        for context in try(policy.contexts, []) : {
+          key            = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.name_suffix}/${context.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.contexts.name_suffix}"
+          route_map_name = "${policy.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.name_suffix}"
+          name           = "${context.name}${local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.contexts.name_suffix}"
+          description    = try(context.description, null)
+          order          = try(context.order, local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.contexts.order)
+          action         = try(context.action, local.defaults.ndo.tenant_templates.tenant_policies.route_control_route_maps.contexts.action)
+          match_rule_names = [
+            for match_rule in try(context.match_rules, []) : "${match_rule}${local.defaults.ndo.tenant_templates.tenant_policies.match_rules.name_suffix}"
+          ]
+        }
+      ]
+    ]
+  ])
+}
+
+resource "mso_tenant_policies_route_map_policy_route_control" "tenant_policies_route_map_policy_route_control" {
+  for_each    = { for policy in local.route_control_route_maps : policy.name => policy }
+  template_id = mso_template.tenant_template[each.value.template_name].id
+  name        = each.value.name
+  description = each.value.description
+  match_type  = each.value.match_type
+}
+
+resource "mso_tenant_policies_route_map_policy_route_control_context" "tenant_policies_route_map_policy_route_control_context" {
+  for_each              = { for context in local.route_control_route_map_contexts : context.key => context }
+  template_id           = mso_tenant_policies_route_map_policy_route_control.tenant_policies_route_map_policy_route_control[each.value.route_map_name].template_id
+  route_map_policy_uuid = mso_tenant_policies_route_map_policy_route_control.tenant_policies_route_map_policy_route_control[each.value.route_map_name].uuid
+  name                  = each.value.name
+  description           = each.value.description
+  order                 = each.value.order
+  action                = each.value.action
+  match_rule_uuids      = [for match_rule_name in each.value.match_rule_names : mso_tenant_policies_match_rule_policy.tenant_policies_match_rule_policy[match_rule_name].uuid]
 }
 
 locals {

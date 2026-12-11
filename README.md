@@ -94,6 +94,8 @@ Alternatively, an environment variable can be used as well.
 $ export TF_CLI_ARGS_apply="-parallelism=1"
 ```
 
+Set rules (`tenant_policies.set_rules` and route map context `set_rule`) are not supported by this module yet, because of a known issue on how NDO API is handling PATCH requests. Adding the first match rule, route map or route map context to a tenant policy template that has set rules fails or modifies the set rules. Support will be added once the fixed NDO version 4.4 is available. Until then, configure set rules with Ansible or the NDO GUI.
+
 ## Requirements
 
 | Name | Version |
@@ -224,9 +226,12 @@ $ export TF_CLI_ARGS_apply="-parallelism=1"
 | [mso_tenant_policies_ipsla_monitoring_policy.tenant_policies_ipsla_monitoring_policy](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_ipsla_monitoring_policy) | resource |
 | [mso_tenant_policies_ipsla_track_list.tenant_policies_ipsla_track_list](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_ipsla_track_list) | resource |
 | [mso_tenant_policies_l3out_interface_routing_policy.tenant_policies_l3out_interface_routing_policy](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_l3out_interface_routing_policy) | resource |
+| [mso_tenant_policies_match_rule_policy.tenant_policies_match_rule_policy](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_match_rule_policy) | resource |
 | [mso_tenant_policies_mld_snooping_policy.tenant_policies_mld_snooping_policy](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_mld_snooping_policy) | resource |
 | [mso_tenant_policies_netflow_record.tenant_policies_netflow_record](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_netflow_record) | resource |
 | [mso_tenant_policies_route_map_policy_multicast.tenant_policies_route_map_policy_multicast](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_route_map_policy_multicast) | resource |
+| [mso_tenant_policies_route_map_policy_route_control.tenant_policies_route_map_policy_route_control](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_route_map_policy_route_control) | resource |
+| [mso_tenant_policies_route_map_policy_route_control_context.tenant_policies_route_map_policy_route_control_context](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/tenant_policies_route_map_policy_route_control_context) | resource |
 | [terraform_data.validation](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [mso_rest.ndo_version](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/data-sources/rest) | data source |
 | [mso_rest.schemas](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/data-sources/rest) | data source |
