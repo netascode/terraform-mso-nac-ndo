@@ -654,6 +654,8 @@ tenant_policies:
   l3out_interface_routing_policies: list(include('tp_l3out_interface_routing_policies'), primary_key='name', required=False)
   mld_snooping_policies: list(include('tp_mld_snooping_policies'), primary_key='name', required=False)
   netflow_records: list(include('tp_netflow_records'), primary_key='name', required=False)
+  netflow_exporters: list(include('tp_netflow_exporters'), primary_key='name', required=False)
+  netflow_monitors: list(include('tp_netflow_monitors'), primary_key='name', required=False)
   igmp_interface_policies: list(include('tp_igmp_interface_policies'), primary_key='name', required=False)
   endpoint_mac_tag_policies: list(include('tp_endpoint_mac_tag_policies'), primary_key='mac', required=False)
   sites: list(str(), required=False)
@@ -812,6 +814,32 @@ tp_netflow_records:
   name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
   description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
   match_parameters: list(enum('dst-ip', 'dst-ipv4', 'dst-ipv6', 'dst-mac', 'dst-port', 'ethertype', 'proto', 'src-ip', 'src-ipv4', 'src-ipv6', 'src-mac', 'src-port'), required=False)
+
+tp_netflow_exporters:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  sites: list(include('tp_netflow_exporters_sites'), primary_key='name')
+
+tp_netflow_exporters_sites:
+  name: str()
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  destination_ip: ip()
+  destination_port: int(min=1, max=65535)
+  source_type: enum('custom', 'inb', 'oob', 'ptep')
+  source_ip: ip(required=False)
+  dscp: enum('unspecified', 'CS0', 'CS1', 'AF11', 'AF12', 'AF13', 'CS2', 'AF21', 'AF22', 'AF23', 'CS3', 'AF31', 'AF32', 'AF33', 'CS4', 'AF41', 'AF42', 'AF43', 'CS5', 'VA', 'EF', 'CS6', 'CS7')
+  epg_type: enum('epg', 'external_epg', required=False)
+  tenant: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  application_profile: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  endpoint_group: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  vrf: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  l3out: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  external_endpoint_group: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+
+tp_netflow_monitors:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  netflow_record: regex('^[a-zA-Z0-9_.:-]{1,64}$', required=False)
+  netflow_exporters: list(regex('^[a-zA-Z0-9_.:-]{1,64}$'), required=False)
 
 tp_igmp_interface_policies:
   name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
