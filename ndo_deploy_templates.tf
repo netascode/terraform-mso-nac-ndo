@@ -178,6 +178,8 @@ resource "mso_schema_template_deploy_ndo" "fabric_template" {
     # mso_fabric_policies_macsec_policy.fabric_policies_macsec_policy,
     mso_fabric_policies_synce_interface_policy.fabric_policies_synce_interface_policy,
     mso_fabric_policies_interface_setting.fabric_policies_interface_setting,
+    mso_fabric_policies_ptp_policy.fabric_policies_ptp_policy,
+    mso_fabric_policies_ptp_policy_profile.fabric_policies_ptp_policy_profile,
   ]
 }
 
