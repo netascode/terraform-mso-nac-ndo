@@ -627,6 +627,16 @@ resource "mso_tenant_policies_netflow_exporter" "tenant_policies_netflow_exporte
   for_each    = { for policy in local.netflow_exporters : policy.name => policy }
   template_id = mso_template.tenant_template[each.value.template_name].id
   name        = each.value.name
+
+  # Workaround for NDO: creating first object of an IGMP interface policy or IPSLA
+  # track list in a template that already holds a site-level NetFlow exporter fails 
+  # with "cannot unmarshal object into ... Template2.tenantPolicyTemplate of type 
+  # string". Keep the exporter site as the LAST tenant policy object created.
+  depends_on = [
+    mso_tenant_policies_igmp_interface_policy.tenant_policies_igmp_interface_policy,
+    mso_tenant_policies_ipsla_track_list.tenant_policies_ipsla_track_list,
+  ]
+
 }
 
 resource "mso_tenant_policies_netflow_exporter_site" "tenant_policies_netflow_exporter_site" {
@@ -661,6 +671,10 @@ resource "mso_tenant_policies_netflow_exporter_site" "tenant_policies_netflow_ex
     }
   }
 
+  # Workaround for NDO: creating first object of an Netflow Exporter Site within template
+  # that already holds a site-level NetFlow exporter fails with "cannot unmarshal 
+  # object into ... Template2.tenantPolicyTemplate of type string". 
+  # Keep the Netflow Exporter Site after Netflow Monitor
   depends_on = [
     mso_schema_template_anp_epg.schema_template_anp_epg,
     mso_schema_template_external_epg.schema_template_external_epg,
