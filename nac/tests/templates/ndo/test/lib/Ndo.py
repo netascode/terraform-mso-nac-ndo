@@ -65,6 +65,11 @@ API_ENDPOINT_MAPPINGS = {
         "key": "name",
         "id_key": "uuid",
     },
+    "tenant_templates/matchRulePolicies": {
+        "container": "matchRulePolicy",
+        "key": "name",
+        "id_key": "uuid",
+    },
     "tenant_templates/netFlowRecords": {
         "container": "netFlowRecord",
         "key": "name",
@@ -123,6 +128,8 @@ class Ndo:
             return self._query_tenant_policy(
                 key, "mcastRouteMapPolicies", "tenantPolicy"
             )
+        if path == "tenant_templates/matchRulePolicies":
+            return self._query_tenant_policy(key, "matchRulePolicies", "tenantPolicy")
         if path == "tenant_templates/netFlowRecords":
             return self._query_tenant_policy(key, "netFlowRecords", "tenantPolicy")
         if path == "tenant_templates/netFlowExporters":
@@ -326,6 +333,7 @@ class Ndo:
             "schemas/templates/vrfs",
             "tenant_templates/ipslaMonitoringPolicies",
             "tenant_templates/mcastRouteMapPolicies",
+            "tenant_templates/matchRulePolicies",
             "tenant_templates/netFlowRecords",
             "tenant_templates/netFlowExporters",
             "tenant_templates/dhcpRelayPolicies",

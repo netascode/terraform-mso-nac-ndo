@@ -648,6 +648,8 @@ tenant_policies:
   ip_sla_policies: list(include('tp_ip_sla_policies'), primary_key='name', required=False)
   ip_sla_track_lists: list(include('tp_ip_sla_track_lists'), primary_key='name', required=False)
   multicast_route_maps: list(include('tp_multicast_route_maps'), primary_key='name', required=False)
+  match_rules: list(include('tp_match_rules'), primary_key='name', required=False)
+  route_control_route_maps: list(include('tp_route_control_route_maps'), primary_key='name', required=False)
   bgp_peer_prefix_policies: list(include('tp_bgp_peer_prefix_policies'), primary_key='name', required=False)
   dhcp_option_policies: list(include('tp_dhcp_option_policies'), primary_key='name', required=False)
   custom_qos_policies: list(include('tp_custom_qos_policies'), primary_key='name', required=False)
@@ -723,6 +725,42 @@ tp_multicast_route_map_entries:
   group_ip: ip(required=False)
   rp_ip: ip(type='address,interface', required=False)
   action: enum('permit', 'deny', required=False)
+
+tp_match_rules:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  prefixes: list(include('tp_match_rule_prefixes'), primary_key='ip', required=False)
+  community_terms: list(include('tp_match_rule_community_terms'), primary_key='name', required=False)
+
+tp_match_rule_prefixes:
+  ip: ip()
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  aggregate: bool(required=False)
+  from_length: int(min=0, max=128, required=False)
+  to_length: int(min=0, max=128, required=False)
+
+tp_match_rule_community_terms:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  factors: list(include('tp_match_rule_community_terms_factors'), primary_key='community', required=False)
+
+tp_match_rule_community_terms_factors:
+  community: str()
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  scope: enum('transitive', 'non-transitive', required=False)
+
+tp_route_control_route_maps:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  type: enum('combinable', 'global', required=False)
+  contexts: list(include('tp_route_control_route_map_contexts'), primary_key='name', required=False)
+
+tp_route_control_route_map_contexts:
+  name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
+  description: regex('^[a-zA-Z0-9\\\\!#$%()*,-./:;@ _{|}~?&+]{1,128}$', required=False)
+  order: int(min=0, max=9, required=False)
+  action: enum('permit', 'deny', required=False)
+  match_rules: list(regex('^[a-zA-Z0-9_.:-]{1,64}$'), required=False)
 
 tp_bgp_peer_prefix_policies:
   name: regex('^[a-zA-Z0-9_.:-]{1,64}$')
