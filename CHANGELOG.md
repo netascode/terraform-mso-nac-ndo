@@ -15,7 +15,7 @@
 
 ### Bug Fixes
 
-- Fix site-specific VLAN for service device interfaces allowing different interface VLANs configuraiton per site
+- Fix site-specific VLAN for service device interfaces allowing different interface VLANs configuration per site
 - Fix fabric template deployment ordering to deploy it after PTP policy
 - Fix PTP profile default values for announce, sync and delay intervals
 
