@@ -1,10 +1,23 @@
 # CHANGELOG
 
-## 2.2.0 (unreleased)
+## 2.2.0
 
 ### New Features
 
-- Add support for `ip_dataplane_learning` on bridge domain and EPG subnets (requires ND 4.3)
+- Add support for BGP interface peering under fabric connectivity (OSPF interface configuration is now optional)
+- Add support for `ip_dataplane_learning` attribute under bridge domain and EPG subnets. Requires ND 4.3.
+- Add support for Fabric Templates: PTP policy
+- Add support for Tenant Templates: NetFlow exporter
+- Add support for Tenant Templates: NetFlow monitor
+- Add support for Tenant Templates: Route Control Route Map and Match Rule.
+- Add support for BD DHCP policies, including `name_suffix` support
+- Minimum required version of the `mso` provider is now `3.2.0`
+
+### Bug Fixes
+
+- Fix site-specific VLAN for service device interfaces allowing different interface VLANs configuration per site
+- Fix fabric template deployment ordering to deploy it after PTP policy
+- Fix PTP profile default values for announce, sync and delay intervals
 
 ## 2.1.0
 
