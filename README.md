@@ -149,6 +149,7 @@ Set rules (`tenant_policies.set_rules` and route map context `set_rule`) are not
 | [mso_fabric_policies_interface_setting.fabric_policies_interface_setting](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/fabric_policies_interface_setting) | resource |
 | [mso_fabric_policies_l3_domain.fabric_policies_l3_domain](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/fabric_policies_l3_domain) | resource |
 | [mso_fabric_policies_mcp_global_policy.fabric_policies_mcp_global_policy](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/fabric_policies_mcp_global_policy) | resource |
+| [mso_fabric_policies_node_settings.fabric_policies_node_settings](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/fabric_policies_node_settings) | resource |
 | [mso_fabric_policies_physical_domain.fabric_policies_physical_domain](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/fabric_policies_physical_domain) | resource |
 | [mso_fabric_policies_ptp_policy.fabric_policies_ptp_policy](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/fabric_policies_ptp_policy) | resource |
 | [mso_fabric_policies_ptp_policy_profile.fabric_policies_ptp_policy_profile](https://registry.terraform.io/providers/CiscoDevNet/mso/latest/docs/resources/fabric_policies_ptp_policy_profile) | resource |
